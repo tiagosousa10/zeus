@@ -1,5 +1,11 @@
 import { getCatalog, getGuide } from "../services/cache.js";
-import { fetchShortEpg, nowNext, programmesBetween } from "../services/epg.js";
+import {
+  fetchShortEpg,
+  GUIDE_PAST_DAYS,
+  nowNext,
+  programmesBetween,
+} from "../services/epg.js";
+import { FAVORITES_FOLDER, RECENT_FOLDER } from "../models/views.js";
 import {
   adultItemsVisible,
   isCategoryHidden,
@@ -16,17 +22,29 @@ import type {
 
 import { overlappingGuideDays } from "../../../../../../packages/contracts/guide-days.js";
 
-const noGuide = (list: IPTVList) => list.type === "m3u" && !list.epgUrl;
+const noGuide = (list: IPTVList) =>
+  list.type === "m3u" && !list.epgUrl && !list.epgSources?.length;
+const virtualFolder = (id?: string) =>
+  id === FAVORITES_FOLDER || id === RECENT_FOLDER;
 
 function channels(catalog: TVCatalog, prefs: TVListPrefs, category?: string) {
+  const folder = virtualFolder(category) ? category : undefined;
   const cats = orderCategories(catalog.live.categories, prefs).filter(
-    (c) => !c.hidden && (!category || category === c.id),
+    (c) => !c.hidden && (!category || folder || category === c.id),
   );
   const allowed = new Set(cats.map((c) => c.id));
   const adult = adultItemsVisible(catalog.live.categories, prefs);
+  const hiddenItems = new Set(prefs.hiddenItems.live);
   const rank = new Map(cats.map((c, i) => [c.id, i]));
   return catalog.live.items
-    .filter((c) => allowed.has(c.categoryId) && (adult || !c.adult))
+    .filter(
+      (c) =>
+        allowed.has(c.categoryId) &&
+        (adult || !c.adult) &&
+        !hiddenItems.has(c.id) &&
+        (folder !== FAVORITES_FOLDER || prefs.favorites.live.includes(c.id)) &&
+        (folder !== RECENT_FOLDER || c.id in prefs.watched),
+    )
     .sort((a, b) => rank.get(a.categoryId)! - rank.get(b.categoryId)!);
 }
 function categoryAvailable(
@@ -34,7 +52,7 @@ function categoryAvailable(
   prefs: TVListPrefs,
   id?: string,
 ): boolean {
-  if (!id) return true;
+  if (!id || virtualFolder(id)) return true;
   const category = catalog.live.categories.find((c) => c.id === id);
   return !!category && !isCategoryHidden(category, prefs);
 }
@@ -86,8 +104,8 @@ export const gridGuide = async (
     : new Map();
   // Availability is independent of the selected window, and bounded to useful civil dates.
   const availability = {
-    from: Date.now() - 2 * 86400000,
-    to: Date.now() + 9 * 86400000,
+    from: Date.now() - GUIDE_PAST_DAYS * 86400000,
+    to: Date.now() + 7 * 86400000,
     timezone: q.timezone,
   };
   function* programmes() {
@@ -136,4 +154,20 @@ export const channelGuide = async (
     return programmesBetween(index, channel.epgId, from, to);
   const short = await fetchShortEpg(found.list, channel.id);
   return short.filter((p) => p.stop > from && p.start < to);
+};
+
+/** How many visible live channels have programmes in the loaded guide. */
+export const guideCoverage = async (memberId: string, listId: string) => {
+  const found = await findList(memberId, listId);
+  if (!found) return unavailable({ error: "Lista IPTV não encontrada." });
+  const catalog = await getCatalog(memberId, found.list);
+  const all = channels(catalog, found.prefs);
+  if (noGuide(found.list)) return { channels: all.length, withGuide: 0 };
+  const index = await getGuide(memberId, found.list);
+  return {
+    channels: all.length,
+    withGuide: all.filter(
+      (c) => index.get(c.epgId?.toLowerCase() ?? "")?.length,
+    ).length,
+  };
 };

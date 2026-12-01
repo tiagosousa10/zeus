@@ -11,8 +11,13 @@ import {
   adultItemsVisible,
   isCategoryHidden,
   orderCategories,
+  type LiveSort,
   type TVListPrefs,
 } from "./prefs.js";
+
+/** Live folders that gather channels across categories. */
+export const FAVORITES_FOLDER = "__fav";
+export const RECENT_FOLDER = "__recent";
 
 type Item = TVChannel | TVMovie | TVSeries;
 export interface CategoryView {
@@ -62,9 +67,58 @@ function visibleItems(c: TVCatalog, p: TVListPrefs, section: Section): Item[] {
       .map((cat) => cat.id),
   );
   const adult = adultItemsVisible(c[section].categories, p);
+  const hiddenItems = new Set(p.hiddenItems[section]);
   return (c[section].items as Item[]).filter(
-    (i) => !hidden.has(i.categoryId) && (adult || !i.adult),
+    (i) =>
+      !hidden.has(i.categoryId) &&
+      (adult || !i.adult) &&
+      !hiddenItems.has(i.id),
   );
+}
+
+/** Channels or titles the member hid, with what is needed to recognise them. */
+export function hiddenItemsView(
+  c: TVCatalog,
+  p: TVListPrefs,
+  section: Section,
+) {
+  const names = new Map(c[section].categories.map((cat) => [cat.id, cat.name]));
+  const byId = new Map((c[section].items as Item[]).map((i) => [i.id, i]));
+  return p.hiddenItems[section].flatMap((id) => {
+    const item = byId.get(id);
+    if (!item) return [];
+    return [
+      {
+        id,
+        name: item.name,
+        category: names.get(item.categoryId) ?? "",
+        ...("logo" in item && item.logo ? { logo: item.logo } : {}),
+      },
+    ];
+  });
+}
+
+function sortItems(items: Item[], sort: LiveSort, p: TVListPrefs): Item[] {
+  if (sort === "default") return items;
+  const watched = p.watched;
+  const sorted = [...items];
+  if (sort === "name")
+    sorted.sort((a, b) => a.name.localeCompare(b.name, "pt-PT"));
+  else if (sort === "number")
+    sorted.sort(
+      (a, b) =>
+        (("number" in a && a.number) || Infinity) -
+        (("number" in b && b.number) || Infinity),
+    );
+  else if (sort === "recent")
+    sorted.sort(
+      (a, b) => (watched[b.id]?.at ?? -1) - (watched[a.id]?.at ?? -1),
+    );
+  else
+    sorted.sort(
+      (a, b) => (watched[b.id]?.count ?? 0) - (watched[a.id]?.count ?? 0),
+    );
+  return sorted;
 }
 
 export function sectionsView(c: TVCatalog, p: TVListPrefs) {
@@ -104,21 +158,36 @@ export function categoryPage(
     tag?: string;
     favorites?: boolean;
     anchor?: string;
+    sort?: LiveSort;
   } = {},
 ) {
+  const virtual =
+    section === "live" &&
+    (categoryId === FAVORITES_FOLDER || categoryId === RECENT_FOLDER);
   const cat = c[section].categories.find((x) => x.id === categoryId);
-  if (!cat || isCategoryHidden(cat, p)) return undefined;
+  if (!virtual && (!cat || isCategoryHidden(cat, p))) return undefined;
+  const inFolder =
+    categoryId === FAVORITES_FOLDER
+      ? (i: Item) => p.favorites.live.includes(i.id)
+      : categoryId === RECENT_FOLDER
+        ? (i: Item) => i.id in p.watched
+        : (i: Item) => i.categoryId === categoryId;
   const normalize = (v: string) =>
     v
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "")
       .toLocaleLowerCase("pt-PT");
-  const all = visibleItems(c, p, section).filter(
+  const matching = visibleItems(c, p, section).filter(
     (i) =>
-      i.categoryId === categoryId &&
+      inFolder(i) &&
       (!filters.favorites || p.favorites[section].includes(i.id)) &&
       (!filters.q || normalize(i.name).includes(normalize(filters.q))) &&
       (!filters.tag || ("tags" in i && i.tags.includes(filters.tag as never))),
+  );
+  const all = sortItems(
+    matching,
+    filters.sort ?? (categoryId === RECENT_FOLDER ? "recent" : "default"),
+    p,
   );
   const anchor = filters.anchor
     ? all.findIndex((item) => item.id === filters.anchor)
@@ -129,7 +198,7 @@ export function categoryPage(
     tags: [
       ...new Set(
         visibleItems(c, p, section)
-          .filter((i) => i.categoryId === categoryId)
+          .filter(inFolder)
           .flatMap((i) => ("tags" in i ? i.tags : [])),
       ),
     ],

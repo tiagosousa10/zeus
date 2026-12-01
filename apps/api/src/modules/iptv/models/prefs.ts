@@ -5,8 +5,16 @@ export {
   isCategoryHidden,
   adultItemsVisible,
   orderCategories,
+  LIVE_SORTS,
 } from "../../../../../../packages/contracts/tv-preferences.js";
-export type { TVListPrefs } from "../../../../../../packages/contracts/tv-preferences.js";
+import {
+  LIVE_SORTS,
+  MAX_WATCHED,
+} from "../../../../../../packages/contracts/tv-preferences.js";
+export type {
+  TVListPrefs,
+  LiveSort,
+} from "../../../../../../packages/contracts/tv-preferences.js";
 
 const ids = z.array(z.string()).max(10000);
 const perSection = (list: z.ZodType<string[]>) =>
@@ -19,6 +27,16 @@ export const tvListPrefs = z
     hidden: perSection(ids),
     shownAdult: perSection(ids),
     favorites: perSection(ids),
+    // Optional so preferences saved before these existed stay valid.
+    hiddenItems: perSection(ids).optional(),
+    watched: z
+      .record(
+        z.string(),
+        z.object({ at: z.number(), count: z.number() }).strict(),
+      )
+      .refine((r) => Object.keys(r).length <= MAX_WATCHED)
+      .optional(),
+    liveSort: z.enum(LIVE_SORTS).optional(),
     progress: z
       .record(
         z.string(),

@@ -15,6 +15,11 @@ export const listUpdate = z
     username: z.string().optional(),
     password: z.string().optional(),
     epgUrl: z.union([httpUrl, z.literal("")]).optional(),
+    epgSources: z
+      .array(z.union([httpUrl, z.string().regex(/^#\d{1,2}$/)]))
+      .max(5)
+      .optional(),
+    epgFillGaps: z.boolean().optional(),
     configured: z
       .object({
         url: z.boolean(),
@@ -27,7 +32,7 @@ export const listUpdate = z
   .strict();
 const storedList = listUpdate
   .omit({ configured: true })
-  .extend({ url: httpUrl })
+  .extend({ url: httpUrl, epgSources: z.array(httpUrl).max(5).optional() })
   .superRefine((list, ctx) => {
     if (list.type === "xtream" && (!list.username?.trim() || !list.password))
       ctx.addIssue({
@@ -42,9 +47,43 @@ export function mergeLists(previous: unknown, updates: unknown) {
     throw new z.ZodError([
       { code: "custom", path: ["iptv"], message: "Lista repetida." },
     ]);
-  return entries.map(({ configured: _, ...entry }) =>
-    storedList.parse({ ...old.find((l) => l.id === entry.id), ...entry }),
-  );
+  return entries.map(({ configured: _, ...entry }) => {
+    const previousList = old.find((l) => l.id === entry.id);
+    const kept = z.array(z.string()).catch([]).parse(previousList?.epgSources);
+    // The browser only sees masked addresses, so it keeps stored ones by index.
+    const epgSources = entry.epgSources?.map((source) => {
+      if (!source.startsWith("#")) return source;
+      const existing = kept[Number(source.slice(1))];
+      if (!existing)
+        throw new z.ZodError([
+          {
+            code: "custom",
+            path: ["epgSources"],
+            message: "Fonte do guia inexistente.",
+          },
+        ]);
+      return existing;
+    });
+    const stored = storedList.parse({
+      ...previousList,
+      ...entry,
+      ...(epgSources ? { epgSources } : {}),
+    });
+    // Defaults are not stored, so lists without extra guides keep their shape.
+    if (!stored.epgSources?.length) delete stored.epgSources;
+    if (!stored.epgFillGaps) delete stored.epgFillGaps;
+    return stored;
+  });
+}
+
+/** Host and path only: guide URLs often carry provider credentials. */
+export function maskedSource(url: string) {
+  try {
+    const parsed = new URL(url);
+    return parsed.host + parsed.pathname;
+  } catch {
+    return "";
+  }
 }
 export function publicState<T extends { iptv: unknown }>(state: T) {
   const lists = state.iptv as Record<string, unknown>[];
@@ -60,6 +99,10 @@ export function publicState<T extends { iptv: unknown }>(state: T) {
         password: !!list.password,
         epgUrl: !!list.epgUrl,
       },
+      epgSources: (Array.isArray(list.epgSources) ? list.epgSources : []).map(
+        (source) => maskedSource(String(source)),
+      ),
+      epgFillGaps: list.epgFillGaps === true,
     })),
   };
 }

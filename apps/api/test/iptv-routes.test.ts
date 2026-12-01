@@ -94,6 +94,8 @@ test("IPTV routes serve the member's list without leaking credentials", async ()
   for (const response of [saved, await a("/state")]) {
     assert.deepEqual(Object.keys(response.body.iptv[0]).sort(), [
       "configured",
+      "epgFillGaps",
+      "epgSources",
       "id",
       "name",
       "type",
