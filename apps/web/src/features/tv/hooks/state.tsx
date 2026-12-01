@@ -77,15 +77,14 @@ function useTVState() {
     enabled: !!listId,
     retry: false,
   });
+  // Browsing keeps playback alive so it can continue in the mini player.
   function navigate(next: TVView) {
     setView(next);
-    setTarget(null);
     history.pushState(null, "", encodeView(next));
   }
   useEffect(() => {
     const listener = () => {
       setChosen(sessionStorage.getItem("zeus-tv-list") || "");
-      setTarget(null);
       setView(decodeView(location.hash));
     };
     addEventListener("hashchange", listener);

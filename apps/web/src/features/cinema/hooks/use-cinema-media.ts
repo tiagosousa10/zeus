@@ -99,6 +99,7 @@ export function useCinemaMedia({
       element.load();
     };
   }, [mediaURL, stateLoading, video, applyAudio, setError, setWaiting]);
+  return hlsPlayer;
 }
 
 type NativeAudioTrack = { language: string; kind?: string; enabled: boolean };

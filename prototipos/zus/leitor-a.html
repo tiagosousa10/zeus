@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zeus · Leitor único (TIA-759)</title>
+<style>
+:root{--font:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text",Inter,system-ui,sans-serif;--ink:#f5f5f7;--dim:#b2b7c0;--mute:#8d9ba3;--glass:rgba(22,26,28,.78);--line:rgba(255,255,255,.1);--accent:#f5f5f7;--tv:#7de3f0}
+*{box-sizing:border-box}
+body{margin:0;background:#f7f7f5;color:#1d1d1f;font-family:var(--font);padding:28px 24px 60px}
+header small{letter-spacing:.3em;font-size:11px;text-transform:uppercase;color:#555}
+h1{font-size:26px;margin:8px 0 4px;letter-spacing:-.02em}
+header p{margin:0 0 18px;color:#555;font-size:14px}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+.tabs button{font:inherit;font-size:14px;padding:9px 16px;border-radius:99px;border:1px solid #ddd;background:#fff;cursor:pointer}
+.tabs button[aria-pressed=true]{background:#1d1d1f;color:#fff;border-color:#1d1d1f}
+.note{max-width:1100px;font-size:13px;color:#444;margin:14px 0 0;line-height:1.5}
+.note b{color:#111}
+
+.stage{position:relative;aspect-ratio:16/9;max-width:1360px;border-radius:18px;overflow:hidden;background:#000;color:var(--ink);isolation:isolate;box-shadow:0 18px 55px #0003;letter-spacing:-.011em;user-select:none}
+.stage.tv{--accent:var(--tv)}
+.scene{position:absolute;inset:0;background:
+ radial-gradient(60% 50% at 70% 30%,#c9b98a55,transparent 70%),
+ linear-gradient(180deg,#1d3236 0%,#2f4a48 45%,#121c1c 100%)}
+.scene svg{position:absolute;inset:auto 0 0 0;width:100%;height:70%}
+.shade-top{position:absolute;inset:0 0 auto 0;height:28%;background:linear-gradient(#000a,transparent)}
+.shade-bot{position:absolute;inset:auto 0 0 0;height:42%;background:linear-gradient(transparent,#000c)}
+button{font:inherit;color:inherit;background:transparent;border:0;cursor:pointer}
+.ib{display:inline-grid;place-items:center;width:42px;height:42px;border-radius:12px;color:var(--ink)}
+.ib:hover,.ib.on{background:#ffffff1f}
+.ib.big{width:54px;height:54px}
+.ib svg{width:22px;height:22px}
+.ib.big svg{width:30px;height:30px}
+
+.top{position:absolute;top:22px;left:26px;right:26px;display:flex;align-items:flex-start;gap:12px}
+.title{display:flex;flex-direction:column;gap:3px;min-width:0}
+.title strong{font-size:19px;font-weight:650}
+.title span{font-size:13px;color:#e2e2e6cc}
+.badges{margin-left:auto;display:flex;gap:6px;align-items:center}
+.badge{font-size:11px;font-weight:700;letter-spacing:.04em;padding:4px 7px;border-radius:6px;background:#ffffff1c;border:1px solid #ffffff22}
+.badge.live{color:var(--tv);background:#7de3f017;border-color:#7de3f055}
+.badge.live::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--tv);margin-right:6px;vertical-align:1px}
+.badge.src{font-weight:500;letter-spacing:0}
+
+.bottom{position:absolute;left:26px;right:26px;bottom:18px}
+.seek{position:relative;height:22px;display:flex;align-items:center;margin-bottom:6px}
+.rail{position:relative;width:100%;height:5px;border-radius:9px;background:#ffffff2e;overflow:visible}
+.rail i{position:absolute;inset:0 auto 0 0;border-radius:9px}
+.rail .buf{background:#ffffff40}
+.rail .ghost{background:#ffffff22}
+.rail .play{background:var(--accent)}
+.rail .knob{position:absolute;top:50%;width:15px;height:15px;border-radius:50%;background:#fff;transform:translate(-50%,-50%);box-shadow:0 2px 8px #0008}
+.rail .chap{position:absolute;top:-1px;width:3px;height:7px;background:#000a;border-radius:2px}
+.tip{position:absolute;bottom:22px;transform:translateX(-50%);background:var(--glass);backdrop-filter:blur(20px);border:1px solid var(--line);padding:6px 10px;border-radius:10px;font-size:12px;white-space:nowrap;text-align:center}
+.tip b{display:block;font-size:13px}
+.row{display:flex;align-items:center;gap:4px}
+.row .grow{flex:1}
+.time{font-size:13px;color:#e8e8ec;font-variant-numeric:tabular-nums;padding:0 10px;border-radius:8px}
+.time:hover{background:#ffffff14}
+.vol{display:flex;align-items:center;gap:6px}
+.vol .rail{width:86px;height:4px}
+.chapter{font-size:12px;color:var(--dim);padding:0 8px}
+
+.epgbar{display:flex;align-items:center;gap:12px;font-size:12px;color:var(--dim);margin-bottom:10px}
+.epgbar .rail{flex:1;height:4px}
+.epgbar b{color:var(--ink);font-weight:600}
+
+.menu{position:absolute;right:26px;bottom:96px;width:330px;background:var(--glass);backdrop-filter:blur(28px) saturate(1.3);border:1px solid var(--line);border-radius:18px;padding:10px;box-shadow:0 20px 60px #0007}
+.menu header{display:flex;align-items:center;gap:6px;padding:4px 4px 8px;border-bottom:1px solid var(--line);margin-bottom:6px}
+.menu header strong{font-size:14px;flex:1}
+.menu header .ib{width:30px;height:30px;border-radius:9px}
+.menu header .ib svg{width:16px;height:16px}
+.opt{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:9px 10px;border-radius:11px;font-size:14px}
+.opt:hover{background:#ffffff14}
+.opt .v{margin-left:auto;color:var(--dim);font-size:13px}
+.opt svg{width:16px;height:16px;display:block}
+.opt .chev{color:var(--mute)}
+.opt .chk{width:16px;color:var(--accent);visibility:hidden}
+.opt.sel .chk{visibility:visible}
+.opt.sel{color:var(--accent)}
+.opt small{display:block;color:var(--mute);font-size:12px}
+.flag{font-size:10px;font-weight:700;letter-spacing:.03em;padding:2px 6px;border-radius:5px;background:#ffffff18;color:var(--dim);margin-left:6px}
+.sep{height:1px;background:var(--line);margin:6px 4px}
+.stepper{display:flex;align-items:center;gap:6px;padding:8px 10px;font-size:14px}
+.stepper .lbl{flex:1}
+.stepper .val{min-width:62px;text-align:center;font-variant-numeric:tabular-nums}
+.stepper button{width:32px;height:32px;border-radius:9px;background:#ffffff14}
+.toggle{width:38px;height:22px;border-radius:99px;background:#ffffff2a;position:relative;margin-left:auto}
+.toggle::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.2s}
+.toggle.on{background:var(--accent)}
+.toggle.on::after{left:19px;background:#0b1214}
+.menu.sub{right:370px;width:250px}
+
+.osd{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:var(--glass);backdrop-filter:blur(24px);border:1px solid var(--line);padding:12px 18px;border-radius:14px;font-size:15px;font-weight:600}
+.numentry{position:absolute;top:76px;right:26px;font-size:64px;font-weight:700;letter-spacing:.04em;color:#fff;text-shadow:0 4px 20px #000a;font-variant-numeric:tabular-nums}
+.numentry small{display:block;font-size:14px;font-weight:500;color:var(--dim);text-align:right;letter-spacing:0}
+.chlogo{width:44px;height:44px;border-radius:11px;background:#ffffff1a;border:1px solid var(--line);display:grid;place-items:center;font-weight:800;font-size:13px}
+.chnum{font-size:12px;color:var(--dim);font-weight:600}
+
+.upnext{position:absolute;right:26px;bottom:100px;width:380px;display:flex;gap:14px;background:var(--glass);backdrop-filter:blur(28px);border:1px solid var(--line);border-radius:18px;padding:12px;box-shadow:0 20px 60px #0007}
+.thumb{width:132px;aspect-ratio:16/9;border-radius:10px;background:linear-gradient(135deg,#355a5e,#1a2a2c);flex:none;position:relative;overflow:hidden}
+.thumb::after{content:"";position:absolute;inset:auto 0 0 0;height:3px;background:#fff;transform-origin:left;transform:scaleX(.3)}
+.upnext .meta{display:flex;flex-direction:column;gap:4px;min-width:0}
+.upnext .meta small{color:var(--dim);font-size:12px}
+.upnext .meta strong{font-size:15px}
+.upnext .btns{display:flex;gap:8px;margin-top:auto}
+.pill{padding:8px 14px;border-radius:99px;font-size:13px;font-weight:600;background:#ffffff1c}
+.pill.primary{background:#f5f5f7;color:#111}
+
+.center{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
+.errbox{width:440px;background:var(--glass);backdrop-filter:blur(28px);border:1px solid var(--line);border-radius:20px;padding:24px}
+.errbox h3{margin:10px 0 4px;font-size:18px}
+.errbox p{margin:0 0 16px;color:var(--dim);font-size:14px}
+.alt{text-align:left;margin-top:18px;border-top:1px solid var(--line);padding-top:12px}
+.alt small{color:var(--mute);font-size:12px;text-transform:uppercase;letter-spacing:.08em}
+.alt .opt .v{font-size:12px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#4cd987;margin-right:8px;vertical-align:1px}
+.dot.off{background:#ff6b5e}
+.spin{width:44px;height:44px;border-radius:50%;border:3px solid #ffffff26;border-top-color:#fff;animation:r 1s linear infinite;margin:0 auto 12px}
+@keyframes r{to{transform:rotate(360deg)}}
+.loadtxt{font-size:14px;color:#e8e8ec}
+
+.info{position:absolute;right:26px;top:80px;width:330px;background:var(--glass);backdrop-filter:blur(28px);border:1px solid var(--line);border-radius:18px;padding:14px 16px;font-size:13px}
+.info h4,.keys h4{margin:0 0 8px;font-size:14px}
+.info dl{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;margin:0}
+.info dt{color:var(--mute)}
+.info dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.keys{position:absolute;left:26px;top:80px;width:520px;background:var(--glass);backdrop-filter:blur(28px);border:1px solid var(--line);border-radius:18px;padding:14px 16px;font-size:13px}
+.keys .grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 22px}
+.keys .k{display:flex;justify-content:space-between;gap:10px}
+.keys kbd{font:600 11px var(--font);padding:2px 7px;border-radius:6px;background:#ffffff1c;border:1px solid #ffffff22;white-space:nowrap}
+
+/* App por trás do mini-leitor */
+.app{position:absolute;inset:0;background:#05080a;padding:26px 30px}
+.app .nav{display:flex;gap:18px;align-items:center;font-size:14px;color:var(--dim);margin-bottom:22px}
+.app .nav b{color:var(--ink);letter-spacing:.45em;font-size:15px;margin-right:12px}
+.app h5{margin:0 0 12px;font-size:17px;color:var(--ink)}
+.app .cards{display:grid;grid-template-columns:repeat(6,1fr);gap:14px}
+.app .cards div{aspect-ratio:2/3;border-radius:12px;background:linear-gradient(160deg,#22343a,#0f1719);border:1px solid #ffffff10}
+.mini{position:absolute;right:20px;bottom:20px;width:30%;aspect-ratio:16/9;border-radius:14px;overflow:hidden;box-shadow:0 20px 60px #000c;border:1px solid #ffffff22}
+.mini .scene svg{height:60%}
+.mini .mc{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:8px;background:linear-gradient(#0008,transparent 40%,transparent 55%,#000b)}
+.mini .mc .row{gap:2px}
+.mini .ib{width:32px;height:32px;border-radius:9px}
+.mini .ib svg{width:16px;height:16px}
+.mini .rail{height:3px}
+.corner-hint{position:absolute;width:30%;aspect-ratio:16/9;border:2px dashed #ffffff30;border-radius:14px}
+[hidden]{display:none!important}
+@media (max-width:900px){.menu{width:280px}.menu.sub{display:none}.keys{width:auto;right:26px}.upnext{width:auto;left:26px}}
+</style>
+</head>
+<body>
+<header>
+ <small>Zeus / TIA-759 · Fase A · Leitor único</small>
+ <h1>Um só leitor para Cinema e TV.</h1>
+ <p>Estilo «Luz e profundidade» aprovado · fluxos da Zus Player · Cinema em branco, TV em ciano. Mockups sem vídeo real.</p>
+</header>
+<nav class="tabs" id="tabs"></nav>
+<section class="stage" id="stage" aria-label="Maquete do leitor"></section>
+<p class="note" id="note"></p>
+
+<script>
+const I={
+ back:'<path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
+ play:'<path d="M8 5.5v13l11-6.5z" fill="currentColor"/>',
+ pause:'<path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"/>',
+ rw:'<path d="M11 6L5 12l6 6M19 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+ ff:'<path d="M13 6l6 6-6 6M5 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+ r10:'<path d="M12 5a7 7 0 1 1-6.6 4.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M5 4v5h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><text x="12" y="15.5" font-size="7" font-weight="700" text-anchor="middle" fill="currentColor" font-family="sans-serif">10</text>',
+ f10:'<path d="M12 5a7 7 0 1 0 6.6 4.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M19 4v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><text x="12" y="15.5" font-size="7" font-weight="700" text-anchor="middle" fill="currentColor" font-family="sans-serif">10</text>',
+ up:'<path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
+ down:'<path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
+ vol:'<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
+ subs:'<rect x="3.5" y="5.5" width="17" height="13" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M7 11h4M13 11h4M7 14.5h7M16 14.5h1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
+ audio:'<path d="M4 12h2M8 8v8M12 5v14M16 9v6M20 11v2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+ gear:'<circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.6 1.6M16.4 16.4L18 18M6 18l1.6-1.6M16.4 7.6L18 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
+ pip:'<rect x="3" y="5" width="18" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="12" y="11" width="7" height="6" rx="1.2" fill="currentColor"/>',
+ fs:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+ x:'<path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
+ chk:'<path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
+ chev:'<path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+ rec:'<circle cx="12" cy="12" r="6" fill="#ff5a4e"/>',
+ list:'<path d="M8 7h12M8 12h12M8 17h12M4 7h.01M4 12h.01M4 17h.01" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
+ clock:'<circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 7.5V12l3 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
+ eps:'<rect x="4" y="5" width="16" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M7 19h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
+ next:'<path d="M6 6l8 6-8 6z" fill="currentColor"/><path d="M17 6v12" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
+ warn:'<path d="M12 4l9 16H3z" fill="none" stroke="#ffb03c" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 10v4M12 17v.01" stroke="#ffb03c" stroke-width="2" stroke-linecap="round"/>',
+ star:'<path d="M12 4l2.4 5 5.4.6-4 3.7 1.1 5.3L12 16l-4.9 2.6 1.1-5.3-4-3.7 5.4-.6z" fill="currentColor"/>',
+ src:'<path d="M5 7h14M5 12h14M5 17h9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="18" cy="17" r="2" fill="currentColor"/>'
+};
+const ic=(n,cls='')=>`<svg viewBox="0 0 24 24" aria-hidden="true" class="${cls}">${I[n]}</svg>`;
+const B=(n,label,extra='')=>`<button class="ib ${extra}" title="${label}" aria-label="${label}">${ic(n)}</button>`;
+const scene=`<div class="scene"><svg viewBox="0 0 1600 600" preserveAspectRatio="none"><path d="M0 420L260 230 420 330 640 120 860 300 1060 190 1300 330 1600 220V600H0z" fill="#3e5a57"/><path d="M0 480L300 360 560 450 820 330 1100 440 1400 360 1600 420V600H0z" fill="#26393a"/><path d="M0 560C400 470 900 520 1600 480V600H0z" fill="#121c1c"/></svg></div><div class="shade-top"></div><div class="shade-bot"></div>`;
+
+const cinemaTop=(extra='')=>`<div class="top">${B('back','Voltar (continua a tocar)')}<div class="title"><strong>O Último Farol</strong><span>2024 · Drama · 1h 58m</span></div><div class="badges"><span class="badge">4K</span><span class="badge">HDR</span><span class="badge">5.1</span>${extra}</div></div>`;
+const seriesTop=`<div class="top">${B('back','Voltar (continua a tocar)')}<div class="title"><strong>Marés</strong><span>T2 · E4 · A ilha</span></div><div class="badges"><span class="badge">1080p</span><span class="badge">5.1</span></div></div>`;
+const seekbar=(p=38,b=52,hover=true)=>`<div class="seek"><div class="rail"><i class="buf" style="width:${b}%"></i>${hover?'<i class="ghost" style="width:61%"></i>':''}<i class="play" style="width:${p}%"></i>${[14,29,47,61,80].map(c=>`<span class="chap" style="left:${c}%"></span>`).join('')}<span class="knob" style="left:${p}%"></span></div>${hover?'<div class="tip" style="left:61%"><b>1:12:04</b>Capítulo 4 · O regresso</div>':''}</div>`;
+const vodRow=(extra='',playing=true)=>`<div class="row">${B(playing?'pause':'play','Reproduzir/Pausa (Espaço, K)','big')}${B('r10','Recuar 10 s (←, J)')}${B('f10','Avançar 10 s (→, L)')}<div class="vol">${B('vol','Som (M)')}<div class="rail"><i class="play" style="width:72%"></i></div></div><span class="time" title="Clica para alternar tempo restante">45:12 / 1:58:20</span><span class="chapter">Capítulo 3 · A tempestade</span><span class="grow"></span>${extra}${B('subs','Legendas (C)')}${B('audio','Áudio')}${B('gear','Definições')}${B('pip','Imagem na imagem')}${B('fs','Ecrã inteiro (F)')}</div>`;
+const tvTop=`<div class="top">${B('back','Voltar (continua a tocar)')}<div class="chlogo">H</div><div class="title"><strong><span class="chnum">7 ·</span> Horizonte</strong><span>A viagem · 21:00–22:00 · A seguir: Planeta azul</span></div><div class="badges"><span class="badge live">EM DIRETO</span><span class="badge">1080p</span></div></div>`;
+const tvRow=`<div class="epgbar"><span>21:00</span><div class="rail"><i class="play" style="width:57%"></i></div><span>22:00</span><b>26 min restantes</b></div><div class="row">${B('pause','Reproduzir/Pausa','big')}${B('up','Canal anterior (↑)')}${B('down','Canal seguinte (↓)')}<div class="vol">${B('vol','Som (M)')}<div class="rail"><i class="play" style="width:60%"></i></div></div><span class="time">21:34</span><span class="grow"></span>${B('rec','Gravar')}${B('list','Canais (Enter)')}${B('clock','Ver de novo (catch-up)')}${B('src','Fontes (B)')}${B('subs','Legendas (C)')}${B('audio','Áudio')}${B('gear','Definições')}${B('pip','Imagem na imagem')}${B('fs','Ecrã inteiro (F)')}</div>`;
+const opt=(t,v='',sel=false,chev=false,sub='')=>`<button class="opt ${sel?'sel':''}"><span class="chk">${ic('chk')}</span><span>${t}${sub?`<small>${sub}</small>`:''}</span>${v?`<span class="v">${v}</span>`:''}${chev?`<span class="chev">${ic('chev')}</span>`:''}</button>`;
+const menu=(title,body,cls='',back=false)=>`<div class="menu ${cls}"><header>${back?B('back','Voltar'):''}<strong>${title}</strong>${B('x','Fechar (Esc)')}</header>${body}</div>`;
+
+const states=[
+{id:'vod',label:'Cinema · a reproduzir',tv:false,html:()=>scene+cinemaTop()+`<div class="bottom">${seekbar()}${vodRow()}</div>`,
+ note:'<b>Controlos:</b> aparecem ao mexer o rato e escondem-se ao fim de 3,5 s (o cursor também). Seekbar com buffer, marcas de capítulo e pré-visualização da posição sob o rato; o salto só acontece ao largar. O tempo alterna entre «decorrido / total» e «restante» com um clique. Badges de resolução, HDR e canais de áudio lidos do próprio vídeo. «Voltar» não pára: passa para o mini-leitor.'},
+{id:'settings',label:'Definições · velocidade',tv:false,html:()=>scene+cinemaTop()+`<div class="bottom">${seekbar(38,52,false)}${vodRow()}</div>`+
+ menu('Definições',opt('Velocidade','1,25×',false,true)+opt('Aspecto','Original',false,true)+opt('Qualidade','Auto · 1080p',false,true)+opt('Desentrelaçar','Não',false,true)+opt('Temporizador','Desligado',false,true)+'<div class="sep"></div>'+opt('Captura de ecrã','')+opt('Informação técnica','I')+opt('Atalhos de teclado','?'))+
+ menu('Velocidade',['0,25×','0,5×','0,75×','Normal','1,25×','1,5×','1,75×','2×'].map(v=>opt(v,'',v==='1,25×')).join(''),'sub',true),
+ note:'<b>Menus:</b> só um aberto de cada vez, o mesmo botão abre e fecha, Esc volta ao nível anterior e os controlos ficam visíveis enquanto o menu está aberto. Definições: velocidade (0,25–2×, também com &lt; e &gt;), aspecto (Original, 16:9, 4:3, 21:9, Esticar, Zoom — também com A), qualidade (níveis HLS), desentrelaçar, temporizador (15–120 min ou «fim do filme»), captura de ecrã, informação técnica e atalhos.'},
+{id:'subs',label:'Legendas e áudio',tv:false,html:()=>scene+seriesTop+`<div class="bottom">${seekbar(64,80,false)}${vodRow(B('eps','Episódios')+B('next','Próximo episódio (N)'))}</div>`+
+ menu('Legendas',opt('Desligadas')+opt('Português','',true)+opt('English <span class="flag">SDH</span>')+opt('Português <span class="flag">FORÇADAS</span>')+'<div class="sep"></div>'+opt('Procurar legendas online','',false,true,'OpenSubtitles · fase F')+opt('Carregar ficheiro…','srt, ass, vtt')+opt('Estilo das legendas','',false,true)+'<div class="sep"></div>'+`<div class="stepper"><span class="lbl">Atraso</span><button>−</button><span class="val">+0,3 s</span><button>+</button><button title="Repor">↺</button></div>`)+
+ `<div class="osd">Atraso das legendas +0,3 s</div>`,
+ note:'<b>Legendas:</b> faixas com etiquetas SDH/forçadas, ficheiro local, estilo e atraso (±0,1 s, também com Z/X). C liga/desliga e repõe a última faixa. <b>Áudio</b> (menu ao lado): faixas por língua, atraso ±0,05 s e «Modo noite» (comprime picos de som). A escolha de faixas fica memorizada por título e canal. Episódio: botões «Episódios» e «Próximo episódio».'},
+{id:'live',label:'TV · em directo',tv:true,html:()=>scene+tvTop+`<div class="numentry">12<small>Notícias 24</small></div><div class="bottom">${tvRow}</div>`,
+ note:'<b>Live:</b> sem seekbar — barra do programa actual com hora de início/fim e minutos restantes. ↑/↓ mudam de canal, dígitos escolhem pelo número (salta ao fim de 1,5 s, com o nome a confirmar), Enter abre a lista de canais. Gravar, Canais e Ver de novo pertencem às fases B e C mas ficam já com lugar na barra. O EPG agora/a seguir actualiza a cada 15 s.'},
+{id:'upnext',label:'Próximo episódio',tv:false,html:()=>scene+seriesTop+`<div class="bottom">${seekbar(97,100,false)}${vodRow(B('eps','Episódios')+B('next','Próximo episódio (N)'))}</div>`+
+ `<div class="upnext"><div class="thumb"></div><div class="meta"><small>Próximo episódio em 7 s</small><strong>T2 · E5 · Corrente fria</strong><div class="btns"><button class="pill primary">Ver agora</button><button class="pill">Cancelar</button></div></div></div>`,
+ note:'<b>Fim do episódio:</b> contagem decrescente configurável (0/5/10/15/30 s; 10 s por omissão) com barra a esvaziar, «Ver agora» e «Cancelar». O progresso grava-se ao iniciar, a cada 10 s e ao pausar/parar/terminar; retoma entre 10 s e 95 %, e 95 % conta como visto.'},
+{id:'error',label:'Erro e recuperação',tv:true,html:()=>scene+tvTop+`<div class="center"><div class="errbox">${ic('warn').replace('<svg','<svg width="34" height="34"')}<h3>Não foi possível reproduzir</h3><p>O canal deixou de responder. Já tentámos 5 vezes.</p><button class="pill primary">Tentar de novo</button><div class="alt"><small>Também disponível em</small>${opt('<span class="dot"></span> Horizonte HD','Lista Casa · 1080p')}${opt('<span class="dot"></span> Horizonte','Lista Viagem · nome semelhante')}${opt('<span class="dot off"></span> Horizonte FHD','Lista Antiga · em baixo')}</div></div></div>`,
+ note:'<b>Recuperação silenciosa antes do erro:</b> live tenta 5 vezes (1 s → 10 s), VOD 3 vezes e retoma na mesma posição; se um canal fica parado 15 s (VOD 25 s, buffering 20 s) volta a ligar sozinho, mostrando «A religar…». Só depois aparece este ecrã. «Também disponível em» (fase F) procura o mesmo conteúdo nas outras Listas IPTV do Membro.'},
+{id:'info',label:'Informação técnica e atalhos',tv:false,html:()=>scene+cinemaTop()+`<div class="bottom">${seekbar(38,52,false)}${vodRow()}</div>`+
+ `<div class="info"><h4>Informação técnica</h4><dl><dt>Vídeo</dt><dd>3840×2160 · HEVC · 23,976 fps</dd><dt>Cor</dt><dd>BT.2020 · HDR10</dd><dt>Áudio</dt><dd>E-AC-3 5.1 · 48 kHz · Português</dd><dt>Débito</dt><dd>18,4 Mb/s</dd><dt>Fotogramas perdidos</dt><dd>0</dd><dt>Em buffer</dt><dd>28 s</dd><dt>Origem</dt><dd>Motor · HLS</dd></dl></div>`+
+ `<div class="keys"><h4>Atalhos</h4><div class="grid">${[['Reproduzir/Pausa','Espaço · K'],['Recuar/Avançar','← → · J L'],['Volume','↑ ↓ · roda'],['Mudar de canal (TV)','↑ ↓ · 0–9'],['Lista de canais (TV)','Enter'],['Legendas on/off','C'],['Atraso das legendas','Z · X'],['Velocidade','&lt; · &gt;'],['Próximo episódio','N'],['Aspecto','A'],['Som','M'],['Ecrã inteiro','F · duplo clique'],['Informação técnica','I'],['Fechar / voltar','Esc']].map(([a,k])=>`<div class="k"><span>${a}</span><kbd>${k}</kbd></div>`).join('')}</div></div>`,
+ note:'<b>Informação técnica</b> (I) actualiza a cada segundo com o que o navegador e o hls.js expõem. <b>Atalhos</b> (?) também nas Definições. Esc fecha primeiro o menu, depois sai do ecrã inteiro, depois passa para o mini-leitor. Teclas multimédia do sistema (play/pause, seguinte, anterior) ligadas via Media Session.'},
+{id:'mini',label:'Mini-leitor',tv:true,html:()=>`<div class="app"><div class="nav"><b>ZEUS</b><span>Início</span><span>Canais</span><span>Guia</span><span>Filmes</span><span>Séries</span></div><h5>Continuar a ver</h5><div class="cards">${'<div></div>'.repeat(6)}</div><h5 style="margin-top:22px">Tendências</h5><div class="cards">${'<div></div>'.repeat(6)}</div></div><div class="corner-hint" style="left:20px;bottom:20px"></div><div class="mini">${scene}<div class="mc"><div class="row"><span class="badge live" style="font-size:10px">EM DIRETO</span><span class="grow"></span>${B('x','Fechar')}</div><div><div class="row" style="font-size:12px;margin-bottom:4px"><strong>Horizonte</strong><span class="grow"></span>${B('pause','Pausa')}${B('vol','Som')}${B('pip','Imagem na imagem')}${B('fs','Ecrã inteiro')}</div><div class="rail"><i class="play" style="width:57%"></i></div></div></div></div>`,
+ note:'<b>Mini-leitor:</b> ao voltar atrás ou mudar de página o vídeo continua num cartão (30 % da largura, 16:9) que se arrasta e encaixa no canto mais próximo (o canto fica memorizado). Clique abre em ecrã inteiro. Desligável nas Definições (aí sair pára o vídeo). <b>PiP</b> usa a janela flutuante do sistema; na app desktop a janela fica sempre por cima.'}
+];
+
+const tabs=document.getElementById('tabs'),stage=document.getElementById('stage'),note=document.getElementById('note');
+function show(id){const s=states.find(x=>x.id===id);stage.className='stage'+(s.tv?' tv':'');stage.innerHTML=s.html();note.innerHTML=s.note;
+ [...tabs.children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===id));history.replaceState(null,'','#'+id)}
+states.forEach(s=>{const b=document.createElement('button');b.textContent=s.label;b.dataset.id=s.id;b.onclick=()=>show(s.id);tabs.append(b)});
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(states.some(s=>s.id===h))show(h)});
+show(location.hash.slice(1)&&states.some(s=>s.id===location.hash.slice(1))?location.hash.slice(1):'vod');
+</script>
+</body>
+</html>

@@ -1,10 +1,4 @@
-import {
-  PlaybackInfo,
-  PictureInPictureButton,
-} from "../components/PlaybackTools";
-import { ZeusLoader } from "../../../shared/components/ZeusLoader";
 import { PlaybackRecovery } from "../models/recovery";
-import { formatTime } from "../../cinema/models/media";
 import {
   useCallback,
   useEffect,
@@ -13,9 +7,10 @@ import {
   useState,
 } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { createPortal } from "react-dom";
 import type Hls from "hls.js";
 import { useTV } from "../hooks/state";
-import { Modal, ownsModalInteraction } from "../components/ui";
+import { Modal, hasOpenModal, lockDocumentScroll } from "../components/ui";
 import { tvAPI } from "../services/data";
 import type { TVChannel } from "../models/types";
 import {
@@ -25,52 +20,84 @@ import {
   serializeStart,
   type PlaybackSession,
 } from "../models/playback-helpers";
-type NativeAudioTrack = { label: string; language: string; enabled: boolean };
-type NativeVideo = HTMLVideoElement & {
-  audioTracks?: ArrayLike<NativeAudioTrack> & EventTarget;
-};
+import { useMemberState } from "../../../shared/hooks/session";
+import {
+  PlayerChrome,
+  PlayerError,
+  PlayerLoading,
+  type Corner,
+} from "../../../shared/player/PlayerChrome";
+import { Icon } from "../../../shared/player/icons";
+import {
+  channelFromDigits,
+  playerSettings,
+} from "../../../shared/player/models";
+import { readStored, writeStored } from "../../../shared/player/storage";
+import { usePlayer } from "../../../shared/player/usePlayer";
+import { useTracks } from "../../../shared/player/useTracks";
+
+const CORNER_KEY = "zeus.player.miniCorner";
+const clock = (value: number) =>
+  new Date(value).toLocaleTimeString("pt-PT", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 
 export default function Playback() {
   const tv = useTV(),
     target = tv.target!;
-  return <PlaybackView key={`${tv.listId}:${progressKey(target)}`} />;
+  // Lives outside the keyed view, which remounts on every zap.
+  const opener = useRef(document.activeElement as HTMLElement | null);
+  useEffect(() => {
+    const restore = opener;
+    // After the view has released the page (inert, scroll lock).
+    return () => {
+      setTimeout(() => restore.current?.focus({ preventScroll: true }));
+    };
+  }, []);
+  return (
+    <PlaybackView key={`${tv.listId}:${progressKey(target)}`} opener={opener} />
+  );
 }
-function PlaybackView() {
+function PlaybackView({
+  opener,
+}: {
+  opener: React.RefObject<HTMLElement | null>;
+}) {
   const tv = useTV(),
     listId = tv.listId,
     video = useRef<HTMLVideoElement>(null),
     root = useRef<HTMLDivElement>(null),
     hls = useRef<Hls | null>(null),
     requestLifetime = useRef<AbortController | null>(null);
+  const { state: member } = useMemberState();
+  const settings = playerSettings(member.preferences);
   // Playback is keyed by list and content; a preference save must not reopen its lease.
   const [target] = useState(() => tv.target!);
   const resumePosition = useEffectEvent(
     () => target.start ?? tv.prefs.progress[progressKey(target)]?.position ?? 0,
   );
-  const [audio, setAudio] = useState<{ id: number; label: string }[]>([]),
-    [captions, setCaptions] = useState<{ id: number; label: string }[]>([]);
   const [error, setError] = useState(""),
     [attempt, setAttempt] = useState(0),
     [compatibility, setCompatibility] = useState(false),
-    [visible, setVisible] = useState(true),
     [loading, setLoading] = useState(true),
     [retrying, setRetrying] = useState(0),
-    [paused, setPaused] = useState(false),
     [channelsOpen, setChannelsOpen] = useState(false),
     [guideOpen, setGuideOpen] = useState(false),
-    [panel, setPanel] = useState<"options" | "tracks" | "info" | null>(null),
     [needsStart, setNeedsStart] = useState(false),
     [page, setPage] = useState<number | null>(null),
     [position, setPosition] = useState(0),
+    [digits, setDigits] = useState(""),
+    [mini, setMini] = useState(false),
+    [corner, setCorner] = useState<Corner>(() =>
+      readStored<Corner>(CORNER_KEY, "br"),
+    ),
     [duration, setDuration] = useState(
       tv.prefs.progress[progressKey(target)]?.duration ?? 0,
     );
-  const panelTrigger = useRef<HTMLButtonElement | null>(null);
-  const panelRoot = useRef<HTMLDivElement>(null);
   const session = useRef<PlaybackSession | null>(null),
     base = useRef(0),
     total = useRef(duration),
-    timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined),
     saveRef = useRef<(element?: HTMLVideoElement | null) => void>(() => {});
   const failure = useRef<() => void>(() => {});
   const [recovery] = useState(
@@ -78,50 +105,11 @@ function PlaybackView() {
   );
   useEffect(() => () => recovery.dispose(), [recovery]);
   const isLive = target.section === "live";
-  const controlsVisible =
-    visible || !!panel || channelsOpen || (!isLive && paused) || needsStart;
-  const closePanel = () => {
-    setPanel(null);
-    panelTrigger.current?.focus();
-  };
-  useEffect(() => {
-    if (panel)
-      Array.from(
-        panelRoot.current?.querySelectorAll<HTMLElement>("button,select") ?? [],
-      )
-        .find((element) => element.offsetParent !== null)
-        ?.focus();
-  }, [panel]);
-  useEffect(() => {
-    const v = video.current as NativeVideo;
-    const update = () => {
-      if (hls.current) return;
-      setAudio(
-        Array.from(v.audioTracks ?? []).map((t, id) => ({
-          id,
-          label: t.label || t.language || `Faixa ${id + 1}`,
-        })),
-      );
-      setCaptions(
-        Array.from(v.textTracks).map((t, id) => ({
-          id,
-          label: t.label || t.language || `Legenda ${id + 1}`,
-        })),
-      );
-    };
-    v.addEventListener("loadedmetadata", update);
-    for (const list of [v.audioTracks, v.textTracks]) {
-      list?.addEventListener("addtrack", update);
-      list?.addEventListener("removetrack", update);
-    }
-    return () => {
-      v.removeEventListener("loadedmetadata", update);
-      for (const list of [v.audioTracks, v.textTracks]) {
-        list?.removeEventListener("addtrack", update);
-        list?.removeEventListener("removetrack", update);
-      }
-    };
-  }, []);
+  const tracks = useTracks({
+    video,
+    hls,
+    contentKey: `${listId}:${progressKey(target)}`,
+  });
   const dock = useQuery({
     queryKey: [
       "tv",
@@ -215,8 +203,6 @@ function PlaybackView() {
     setError("");
     setLoading(true);
     setNeedsStart(false);
-    setAudio([]);
-    setCaptions([]);
     const v = video.current!;
     const startController = new AbortController();
     requestLifetime.current = startController;
@@ -285,7 +271,7 @@ function PlaybackView() {
     v.addEventListener("pause", pause);
     v.addEventListener("stalled", waiting);
     v.addEventListener("timeupdate", progress);
-    watchdog = setTimeout(fail, 20000);
+    watchdog = setTimeout(fail, isLive ? 15000 : 25000);
     void serializeStart(async () => {
       if (disposed) return;
       const s = await tvAPI.start(listId, target, startController.signal, {
@@ -311,23 +297,6 @@ function PlaybackView() {
         } else {
           const h = new Hls();
           hls.current = h;
-          const updateTracks = () => {
-            setAudio(
-              h.audioTracks.map((track, id) => ({
-                id,
-                label: track.name || track.lang || `Faixa ${id + 1}`,
-              })),
-            );
-            setCaptions(
-              h.subtitleTracks.map((track, id) => ({
-                id,
-                label: track.name || track.lang || `Legenda ${id + 1}`,
-              })),
-            );
-          };
-          h.on(Hls.Events.MANIFEST_PARSED, updateTracks);
-          h.on(Hls.Events.AUDIO_TRACKS_UPDATED, updateTracks);
-          h.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, updateTracks);
           destroy = () => {
             hls.current = null;
             h.destroy();
@@ -371,7 +340,6 @@ function PlaybackView() {
         ) {
           clearTimeout(watchdog);
           setLoading(false);
-          setPaused(true);
           setNeedsStart(true);
         }
       });
@@ -407,26 +375,14 @@ function PlaybackView() {
       }
     };
   }, [listId, attempt, compatibility, isLive, recovery, target]);
-  const wake = useCallback(() => {
-    setVisible(true);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => {
-      if (!root.current?.contains(document.activeElement)) setVisible(false);
-    }, 3000);
-  }, []);
-  useEffect(() => {
-    wake();
-    const focus = requestAnimationFrame(() =>
-      root.current
-        ?.closest(".tv-sheet")
-        ?.querySelector<HTMLButtonElement>('button[aria-label="Fechar"]')
-        ?.focus(),
-    );
-    return () => {
-      cancelAnimationFrame(focus);
-      clearTimeout(timer.current);
-    };
-  }, [wake]);
+
+  const playChannel = (channel: TVChannel) =>
+    tv.play({
+      section: "live",
+      id: channel.id,
+      title: channel.name,
+      categoryId: channel.categoryId,
+    });
   const change = async (delta: number) => {
     const current = dock.data;
     if (!current) return;
@@ -454,78 +410,23 @@ function PlaybackView() {
       }
     }
     const channel = channels[index];
-    if (channel)
-      tv.play({
-        section: "live",
-        id: channel.id,
-        title: channel.name,
-        categoryId: channel.categoryId,
-      });
+    if (channel) playChannel(channel);
   };
-  const changeChannel = useEffectEvent(change);
+
+  // Typed digits wait 1.5 s for more before jumping to that channel.
   useEffect(() => {
-    const handle = (e: KeyboardEvent) => {
-      if (!ownsModalInteraction(root.current)) return;
-      wake();
-      if (
-        e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLSelectElement
-      )
-        return;
-      if (
-        isLive &&
-        !panel &&
-        (e.key === "ArrowLeft" || e.key === "ArrowRight")
-      ) {
-        e.preventDefault();
-        void changeChannel(e.key === "ArrowRight" ? 1 : -1);
-      }
-      if (
-        !isLive &&
-        e.key === " " &&
-        !(e.target instanceof HTMLButtonElement)
-      ) {
-        e.preventDefault();
-        const v = video.current!;
-        if (v.paused) void v.play().catch(() => {});
-        else v.pause();
-      }
-    };
-    document.addEventListener("keydown", handle);
-    return () => document.removeEventListener("keydown", handle);
-  }, [isLive, panel, wake]);
-  useEffect(() => {
-    const handle = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || !ownsModalInteraction(root.current)) return;
-      if (!panel && !channelsOpen) return;
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      if (panel) closePanel();
-      else {
-        setChannelsOpen(false);
-        root.current
-          ?.querySelector<HTMLButtonElement>(
-            '[aria-controls="tv-player-channels"]',
-          )
-          ?.focus();
-      }
-    };
-    document.addEventListener("keydown", handle, true);
-    return () => document.removeEventListener("keydown", handle, true);
-  }, [panel, channelsOpen]);
-  const programme = now.data?.find(
-      (p) => p.start <= Date.now() && p.stop > Date.now(),
-    ),
-    nextProgramme = now.data?.find((p) => p.start > Date.now()),
-    fraction = programme
-      ? Math.max(
-          0,
-          Math.min(
-            1,
-            (Date.now() - programme.start) / (programme.stop - programme.start),
-          ),
-        )
-      : 0;
+    if (!digits) return;
+    const timer = setTimeout(() => {
+      const channels = dock.data?.items ?? [];
+      const index = channelFromDigits(digits, channels);
+      setDigits("");
+      if (index >= 0 && channels[index].id !== target.id)
+        playChannel(channels[index]);
+    }, 1500);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [digits]);
+
   const seek = (time: number) => {
     const v = video.current,
       s = session.current;
@@ -539,426 +440,293 @@ function PlaybackView() {
     } else v.currentTime = time;
     setPosition(time);
   };
+  // The full player covers the page; the mini player gives it back.
+  useEffect(() => {
+    if (mini) {
+      opener.current?.focus({ preventScroll: true });
+      return;
+    }
+    const page = document.querySelector(".tv-app");
+    const unlock = lockDocumentScroll();
+    page?.setAttribute("inert", "");
+    return () => {
+      unlock();
+      page?.removeAttribute("inert");
+    };
+  }, [mini, opener]);
+  // Playing the same content again from the page reopens the full player.
+  useEffect(() => {
+    if (!tv.target || tv.target === target) return;
+    opener.current = document.activeElement as HTMLElement | null;
+    setMini(false);
+  }, [tv.target, target, opener]);
+  const minimize = useCallback(() => {
+    if (document.fullscreenElement)
+      void document.exitFullscreen().catch(() => {});
+    if (settings.miniPlayer) setMini(true);
+    else tv.stop();
+  }, [settings.miniPlayer, tv]);
+
+  const programme = now.data?.find(
+      (p) => p.start <= Date.now() && p.stop > Date.now(),
+    ),
+    nextProgramme = now.data?.find((p) => p.start > Date.now());
+  const logo = isLive
+    ? dock.data?.items.find((c) => c.id === target.id)?.logo
+    : undefined;
+  const player = usePlayer({
+    video,
+    host: root,
+    settings,
+    tracks,
+    live: isLive,
+    keysEnabled: () => !mini && !hasOpenModal(),
+    seekTo: seek,
+    timeline: isLive ? undefined : { current: position, duration },
+    onChannel: (delta) => void change(delta),
+    onDigits: (digit) => setDigits((old) => (old + digit).slice(-4)),
+    onChannels: () => setChannelsOpen((open) => !open),
+    onBack: () => {
+      if (channelsOpen) setChannelsOpen(false);
+      else minimize();
+    },
+    media: {
+      title: target.title || "Zeus TV",
+      artist: programme?.title,
+      artwork: logo,
+    },
+  });
+  const typedChannel = digits
+    ? dock.data?.items[channelFromDigits(digits, dock.data?.items ?? [])]
+    : undefined;
+  const programmeLine = isLive
+    ? [
+        programme &&
+          `${programme.title} · ${clock(programme.start)}–${clock(programme.stop)}`,
+        nextProgramme && `A seguir: ${nextProgramme.title}`,
+        !programme &&
+          (now.isPending
+            ? "A carregar guia…"
+            : now.error
+              ? "Guia indisponível"
+              : "Sem guia"),
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : undefined;
+
+  // Rendered outside .tv-app so the module's global button styles do not leak in.
   return (
-    <Modal
-      title={target.title || "Reprodução"}
-      onClose={tv.stop}
-      className="tv-player-modal"
-      fullViewport
-    >
-      <div
-        ref={root}
-        className={`tv-player ${controlsVisible ? "" : "tv-controls-hidden"}`}
-        onPointerMove={() => wake()}
-        onPointerDown={() => wake()}
-        onFocusCapture={() => wake()}
-        onBlurCapture={() => wake()}
-      >
-        <video
-          ref={video}
-          autoPlay
-          playsInline
-          tabIndex={-1}
-          onPlay={() => {
-            setPaused(false);
-            setNeedsStart(false);
-          }}
-          onPause={() => {
-            setPaused(true);
-            saveRef.current();
-          }}
-          onError={() => failure.current()}
-          onTimeUpdate={() => {
-            const v = video.current!;
-            setPosition(playbackPosition(v.currentTime, base.current));
-            const d = playbackDuration(
-              v.duration,
-              total.current,
-              base.current,
-              session.current?.remux,
-            );
-            total.current = d;
-            setDuration(d);
-          }}
-        />
-        <button
-          className="player-menu-toggle"
-          aria-label="Controlos do leitor"
-          aria-expanded={controlsVisible}
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={() => {
-            clearTimeout(timer.current);
-            closePanel();
-            setChannelsOpen(false);
-            setVisible(!controlsVisible);
-          }}
-        >
-          ☷ <span>Controlos</span>
-        </button>
-        {(loading || retrying > 0) && !error && (
-          <div className="tv-player-loading">
-            <ZeusLoader
-              label={
-                retrying
-                  ? `A tentar novamente · ${retrying}/5`
-                  : compatibility
-                    ? "A preparar vídeo compatível…"
-                    : "A ligar ao vídeo…"
-              }
-            />
-          </div>
-        )}
-        <div
-          className="tv-player-top tv-player-controls"
-          inert={!controlsVisible}
-        >
-          <div className="tv-programme-capsule">
-            <strong>{target.title || "Reprodução"}</strong>
-            {isLive && !programme && (
-              <span>
-                {now.isPending
-                  ? "A carregar guia…"
-                  : now.error
-                    ? "Guia indisponível"
-                    : "Sem guia"}
+    <>
+      {createPortal(
+        <PlayerChrome
+          player={player}
+          tracks={tracks}
+          host={root}
+          video={video}
+          tv
+          className="tv-player"
+          title={target.title || "Reprodução"}
+          subtitle={programmeLine}
+          leading={
+            isLive && (
+              <span className="zp-logo" aria-hidden="true">
+                {logo ? (
+                  <img src={logo} alt="" />
+                ) : (
+                  (target.title || "TV").slice(0, 2).toUpperCase()
+                )}
               </span>
-            )}
-            {nextProgramme && <span>A seguir · {nextProgramme.title}</span>}
-            {programme && (
+            )
+          }
+          badges={
+            isLive && <span className="zp-badge zp-badge--live">Em direto</span>
+          }
+          onBack={minimize}
+          backLabel="Voltar (continua a tocar)"
+          onClose={tv.stop}
+          programme={isLive ? (programme ?? null) : undefined}
+          mini={
+            mini
+              ? {
+                  corner,
+                  onCorner: (value) => {
+                    setCorner(value);
+                    writeStored(CORNER_KEY, value);
+                  },
+                  onExpand: () => setMini(false),
+                  onClose: tv.stop,
+                }
+              : undefined
+          }
+          actions={
+            isLive && (
               <>
-                <span className="tv-now-programme">{programme.title}</span>
-                <span
-                  className="tv-programme-ring"
-                  style={{
-                    background: `conic-gradient(#7de3f0 ${fraction * 360}deg, #ffffff22 0)`,
-                  }}
-                />
-              </>
-            )}
-          </div>
-          <div className="tv-toolbar">
-            {isLive && (
-              <button onClick={() => setGuideOpen(true)}>Guia do canal</button>
-            )}
-            {isLive && (
-              <button
-                aria-expanded={channelsOpen}
-                aria-controls="tv-player-channels"
-                onClick={() => setChannelsOpen((x) => !x)}
-              >
-                Canais
-              </button>
-            )}
-          </div>
-        </div>
-        <div
-          ref={panelRoot}
-          id="tv-player-panel"
-          className="tv-player-panel"
-          hidden={!panel}
-        >
-          <section
-            aria-label="Opções de reprodução"
-            hidden={panel !== "options"}
-          >
-            <header>
-              <h3>Opções</h3>
-              <button aria-label="Fechar opções" onClick={closePanel}>
-                ×
-              </button>
-            </header>
-            <div className="tv-player-option">
-              <span>Janela flutuante</span>
-              <PictureInPictureButton video={video} />
-            </div>
-            {!isLive && (
-              <label className="tv-player-option">
-                Velocidade
-                <select
-                  aria-label="Velocidade"
-                  defaultValue="1"
-                  onChange={(e) => {
-                    if (video.current)
-                      video.current.playbackRate = Number(e.target.value);
-                  }}
-                >
-                  {[0.5, 1, 1.25, 1.5, 2].map((n) => (
-                    <option key={n} value={n}>
-                      {n}×
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            <button onClick={() => setPanel("info")}>Informação técnica</button>
-          </section>
-          {panel === "info" && (
-            <PlaybackInfo
-              video={video}
-              session={session}
-              onClose={() => setPanel("options")}
-            />
-          )}
-          {panel === "tracks" && (
-            <section aria-label="Legendas e áudio">
-              <header>
-                <h3>Legendas e áudio</h3>
                 <button
-                  aria-label="Fechar legendas e áudio"
-                  onClick={closePanel}
+                  className="zp-ib"
+                  aria-label="Guia do canal"
+                  title="Guia do canal"
+                  onClick={() => setGuideOpen(true)}
                 >
-                  ×
+                  <Icon name="clock" />
                 </button>
-              </header>
-              {(audio.length > 0 || captions.length > 0) && (
-                <div className="tv-toolbar">
-                  {audio.length > 0 && (
-                    <label>
-                      Áudio{" "}
-                      <select
-                        aria-label="Faixa de áudio"
-                        defaultValue={
-                          hls.current?.audioTrack ??
-                          Array.from(
-                            (video.current as NativeVideo)?.audioTracks ?? [],
-                          ).findIndex((t) => t.enabled)
-                        }
-                        onChange={(e) => {
-                          if (hls.current)
-                            hls.current.audioTrack = +e.target.value;
-                          else
-                            Array.from(
-                              (video.current as NativeVideo)?.audioTracks ?? [],
-                            ).forEach((t, i) => {
-                              t.enabled = i === +e.target.value;
-                            });
-                        }}
-                      >
-                        {audio.map((t) => (
-                          <option key={t.id} value={t.id}>
-                            {t.label}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  )}
-                  {captions.length > 0 && (
-                    <label>
-                      Legendas{" "}
-                      <select
-                        aria-label="Faixa de legendas"
-                        defaultValue={
-                          hls.current?.subtitleTrack ??
-                          Array.from(video.current?.textTracks ?? []).findIndex(
-                            (t) => t.mode === "showing",
-                          )
-                        }
-                        onChange={(e) => {
-                          if (hls.current)
-                            hls.current.subtitleTrack = +e.target.value;
-                          else
-                            Array.from(video.current?.textTracks ?? []).forEach(
-                              (t, i) => {
-                                t.mode =
-                                  i === +e.target.value
-                                    ? "showing"
-                                    : "disabled";
-                              },
-                            );
-                        }}
-                      >
-                        <option value={-1}>Desligadas</option>
-                        {captions.map((t) => (
-                          <option key={t.id} value={t.id}>
-                            {t.label}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  )}
+                <button
+                  className={`zp-ib ${channelsOpen ? "is-on" : ""}`}
+                  aria-label="Canais"
+                  title="Canais (Enter)"
+                  aria-expanded={channelsOpen}
+                  aria-controls="tv-player-channels"
+                  onClick={() => setChannelsOpen((open) => !open)}
+                >
+                  <Icon name="list" />
+                </button>
+              </>
+            )
+          }
+          info={() => [
+            [
+              "Origem",
+              session.current
+                ? `Zeus · ${session.current.type === "hls" ? "HLS" : session.current.type === "mpegts" ? "MPEG-TS" : "MP4"}`
+                : "—",
+            ],
+            [
+              "Conversão",
+              session.current?.remux || compatibility
+                ? "Compatível"
+                : "Directa",
+            ],
+          ]}
+          status={
+            error ? (
+              <PlayerError
+                className="tv-player-error"
+                message={error}
+                onRetry={() => {
+                  recovery.reset();
+                  setRetrying(0);
+                  setAttempt((x) => x + 1);
+                }}
+              />
+            ) : needsStart ? (
+              <div className="zp-center">
+                <button
+                  className="zp-pill zp-pill--primary"
+                  onClick={() => player.play()}
+                >
+                  Iniciar emissão
+                </button>
+              </div>
+            ) : (
+              (loading || retrying > 0) && (
+                <PlayerLoading
+                  label={
+                    retrying
+                      ? `A religar… ${retrying}/${recovery.attempts}`
+                      : compatibility
+                        ? "A preparar vídeo compatível…"
+                        : "A ligar ao vídeo…"
+                  }
+                />
+              )
+            )
+          }
+          aside={
+            <>
+              {digits && (
+                <div className="zp-number" aria-live="polite">
+                  {digits}
+                  <small>
+                    {typedChannel ? typedChannel.name : "Sem canal"}
+                  </small>
                 </div>
               )}
-
-              {!audio.length && !captions.length && (
-                <p>Não há faixas alternativas disponíveis neste vídeo.</p>
+              {isLive && channelsOpen && (
+                <section
+                  id="tv-player-channels"
+                  className="zp-side zp-ui tv-channel-dock"
+                  aria-label="Canais"
+                >
+                  <header className="zp-side__head">
+                    <h2>Canais</h2>
+                    <button
+                      className="zp-ib zp-ib--sm"
+                      aria-label="Fechar canais"
+                      onClick={() => setChannelsOpen(false)}
+                    >
+                      <Icon name="close" />
+                    </button>
+                  </header>
+                  <ol className="zp-channels">
+                    {dock.data?.items.map((c, index) => (
+                      <li key={c.id}>
+                        <button
+                          aria-pressed={c.id === target.id}
+                          onClick={() => playChannel(c)}
+                        >
+                          <span className="zp-channels__n">
+                            {c.number ??
+                              (dock.data?.page ?? 0) * 48 + index + 1}
+                          </span>
+                          <span className="zp-logo">
+                            {c.logo ? (
+                              <img src={c.logo} alt="" />
+                            ) : (
+                              c.name.slice(0, 2).toUpperCase()
+                            )}
+                          </span>
+                          <strong>{c.name}</strong>
+                        </button>
+                      </li>
+                    ))}
+                  </ol>
+                  {dock.data && dock.data.total > 48 && (
+                    <div className="zp-row zp-channels__pages">
+                      <button
+                        className="zp-pill"
+                        disabled={!dock.data?.page}
+                        onClick={() => setPage((dock.data?.page ?? 0) - 1)}
+                      >
+                        Anteriores
+                      </button>
+                      <button
+                        className="zp-pill"
+                        disabled={(dock.data.page + 1) * 48 >= dock.data.total}
+                        onClick={() => setPage((dock.data?.page ?? 0) + 1)}
+                      >
+                        Mais canais
+                      </button>
+                    </div>
+                  )}
+                </section>
               )}
-            </section>
-          )}
-        </div>
-        {error && (
-          <div className="tv-player-error" role="alert">
-            <p>{error}</p>
-            <button
-              onClick={() => {
-                recovery.reset();
-                setRetrying(0);
-                setAttempt((x) => x + 1);
-              }}
-            >
-              Tentar de novo
-            </button>
-          </div>
-        )}
-        <div
-          className="tv-player-bottom tv-player-controls"
-          inert={!controlsVisible}
+            </>
+          }
         >
-          <div className="tv-toolbar">
-            {!isLive && (
-              <button
-                className="tv-play-toggle"
-                aria-label={paused ? "Reproduzir" : "Pausa"}
-                onClick={() => {
-                  const v = video.current!;
-                  if (v.paused) void v.play().catch(() => {});
-                  else v.pause();
-                }}
-              >
-                <span aria-hidden="true">{paused ? "▶" : "Ⅱ"}</span>
-              </button>
-            )}
-            {isLive && (
-              <span className="tv-live-label">
-                <span className="tv-live-dot" />
-                Em direto
-              </span>
-            )}
-            {isLive && needsStart && (
-              <button
-                onClick={() => void video.current?.play().catch(() => {})}
-              >
-                Iniciar emissão
-              </button>
-            )}
-            {!isLive && (
-              <>
-                <button
-                  aria-label="Recuar 10 segundos"
-                  onClick={() => seek(Math.max(0, position - 10))}
-                >
-                  −10
-                </button>
-                <button
-                  aria-label="Avançar 10 segundos"
-                  onClick={() => seek(Math.min(duration, position + 10))}
-                >
-                  +10
-                </button>
-              </>
-            )}
-            <label>
-              <span aria-hidden="true">♪</span>{" "}
-              <input
-                aria-label="Volume"
-                type="range"
-                min="0"
-                max="1"
-                step="0.05"
-                defaultValue="1"
-                onChange={(e) => {
-                  video.current!.volume = +e.target.value;
-                }}
-              />
-            </label>
-            <div className="tv-player-actions">
-              <button
-                aria-expanded={panel === "tracks"}
-                aria-controls="tv-player-panel"
-                onClick={(e) => {
-                  panelTrigger.current = e.currentTarget;
-                  if (panel === "tracks") closePanel();
-                  else setPanel("tracks");
-                }}
-              >
-                Legendas / Áudio
-              </button>
-              <button
-                aria-expanded={panel === "options" || panel === "info"}
-                aria-controls="tv-player-panel"
-                onClick={(e) => {
-                  panelTrigger.current = e.currentTarget;
-                  if (panel === "options" || panel === "info") closePanel();
-                  else setPanel("options");
-                }}
-              >
-                Opções
-              </button>
-              <button
-                aria-label="Ecrã inteiro"
-                onClick={() => {
-                  void (
-                    document.fullscreenElement
-                      ? document.exitFullscreen()
-                      : root.current
-                          ?.closest<HTMLElement>(".tv-sheet")
-                          ?.requestFullscreen()
-                  )?.catch(() =>
-                    setError("O ecrã inteiro não está disponível."),
-                  );
-                }}
-              >
-                ⛶
-              </button>
-            </div>
-          </div>
-          {!isLive && Number.isFinite(duration) && duration > 0 && (
-            <label className="tv-seek">
-              {formatTime(position)} / {formatTime(duration)}
-              <input
-                aria-label="Posição"
-                type="range"
-                min="0"
-                max={duration}
-                value={Math.min(position, duration)}
-                onChange={(e) => seek(+e.target.value)}
-              />
-            </label>
-          )}
-          {isLive && channelsOpen && (
-            <div className="tv-channel-dock" id="tv-player-channels">
-              <button aria-label="Canal anterior" onClick={() => change(-1)}>
-                ←
-              </button>
-              {dock.data?.items.map((c) => (
-                <button
-                  key={c.id}
-                  aria-pressed={c.id === target.id}
-                  onClick={() =>
-                    tv.play({
-                      section: "live",
-                      id: c.id,
-                      title: c.name,
-                      categoryId: c.categoryId,
-                    })
-                  }
-                >
-                  {c.logo && <img src={c.logo} alt="" />}
-                  <strong>{c.name}</strong>
-                </button>
-              ))}
-              <button aria-label="Canal seguinte" onClick={() => change(1)}>
-                →
-              </button>
-            </div>
-          )}
-          {isLive && channelsOpen && dock.data && dock.data.total > 48 && (
-            <div className="tv-toolbar">
-              <button
-                disabled={!dock.data?.page}
-                onClick={() => setPage((dock.data?.page ?? 0) - 1)}
-              >
-                Anteriores
-              </button>
-              <button
-                disabled={(dock.data.page + 1) * 48 >= dock.data.total}
-                onClick={() => setPage((dock.data?.page ?? 0) + 1)}
-              >
-                Mais canais
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
+          <video
+            ref={video}
+            autoPlay
+            playsInline
+            tabIndex={-1}
+            onPlay={() => setNeedsStart(false)}
+            onPause={() => saveRef.current()}
+            onError={() => failure.current()}
+            onTimeUpdate={() => {
+              const v = video.current!;
+              setPosition(playbackPosition(v.currentTime, base.current));
+              const d = playbackDuration(
+                v.duration,
+                total.current,
+                base.current,
+                session.current?.remux,
+              );
+              total.current = d;
+              setDuration(d);
+            }}
+          />
+        </PlayerChrome>,
+        document.body,
+      )}
       {guideOpen && (
         <Modal
           title={`Guia · ${target.title || "Canal"}`}
@@ -979,15 +747,7 @@ function PlaybackView() {
                 <li key={`${p.start}:${p.title}`}>
                   <strong>{p.title}</strong>
                   <p>
-                    {new Date(p.start).toLocaleTimeString("pt-PT", {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}{" "}
-                    –{" "}
-                    {new Date(p.stop).toLocaleTimeString("pt-PT", {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}
+                    {clock(p.start)} – {clock(p.stop)}
                   </p>
                   <p>{p.description}</p>
                 </li>
@@ -996,6 +756,6 @@ function PlaybackView() {
           )}
         </Modal>
       )}
-    </Modal>
+    </>
   );
 }

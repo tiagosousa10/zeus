@@ -277,7 +277,7 @@ try {
         "pause leaves the frame unobscured and clickable",
       );
       await page
-        .getByRole("button", { name: "Opções do leitor", exact: true })
+        .getByRole("button", { name: "Definições do leitor", exact: true })
         .click();
       await page.getByRole("button", { name: /^Velocidade/ }).click();
       await expect(
@@ -285,18 +285,22 @@ try {
       ).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(
-        page.getByRole("button", { name: "Opções do leitor", exact: true }),
+        page.getByRole("region", { name: "Definições", exact: true }),
+      ).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(
+        page.getByRole("button", { name: "Definições do leitor", exact: true }),
       ).toBeFocused();
       await page.getByRole("button", { name: "Legendas", exact: true }).click();
       await expect(
         page.getByRole("region", { name: "Legendas", exact: true }),
-      ).toContainText("Nem esta Fonte");
+      ).toContainText("Este vídeo não tem legendas.");
       await page.locator('button[aria-label="Fechar menu"]').click();
       await expect(
         page.getByRole("button", { name: "Legendas", exact: true }),
       ).toBeFocused();
       await page
-        .getByRole("button", { name: "Opções do leitor", exact: true })
+        .getByRole("button", { name: "Definições do leitor", exact: true })
         .click();
       await page.getByRole("button", { name: "Legendas", exact: true }).click();
       await page.keyboard.press("Escape");
@@ -317,10 +321,10 @@ try {
         bounds.x + bounds.width / 2,
         bounds.y + bounds.height / 2,
       );
-      await expect(page.locator(".p-tip")).toBeVisible();
-      await expect(page.locator(".p-tip")).toContainText("1:00");
+      await expect(page.locator(".zp-tip")).toBeVisible();
+      await expect(page.locator(".zp-tip")).toContainText("1:00");
       await expect
-        .poll(() => page.locator(".p-buf").count())
+        .poll(() => page.locator(".zp-buf").count())
         .toBeGreaterThan(0);
       await page.mouse.down();
       await page.mouse.move(
@@ -347,12 +351,12 @@ try {
       await expect(
         page.getByRole("button", { name: "Legendas", exact: true }),
       ).toBeFocused();
-      await expect(page.locator("main")).not.toHaveClass(/is-idle/);
+      await expect(page.locator(".zp")).not.toHaveClass(/is-idle/);
       await page.evaluate(() => document.activeElement.blur());
       await page.locator("video").dispatchEvent("pointermove");
       await page.clock.runFor(4100);
-      await expect(page.locator("main")).toHaveClass(/is-idle/);
-      await expect(page.locator("footer")).toHaveAttribute("inert", "");
+      await expect(page.locator(".zp")).toHaveClass(/is-idle/);
+      await expect(page.locator(".zp-bottom")).toHaveAttribute("inert", "");
       await page.keyboard.press("Tab");
       await expect(
         page.getByRole("button", { name: "Controlos do leitor" }),
@@ -367,7 +371,7 @@ try {
         path: `/tmp/zeus-cinema-player/${scenario}.png`,
       });
       await page
-        .getByRole("button", { name: "Opções do leitor", exact: true })
+        .getByRole("button", { name: "Definições do leitor", exact: true })
         .click();
       await page.screenshot({
         path: `/tmp/zeus-cinema-player/${scenario}-options.png`,
@@ -412,7 +416,7 @@ try {
         `/api/motor/stream/${hash}/0`,
       );
       if (scenario !== "future")
-        await expect(page.locator(".player-next")).toHaveCount(0);
+        await expect(page.locator(".zp-upnext")).toHaveCount(0);
       await page.clock.install();
       await page.evaluate(() => {
         const video = document.querySelector("video");
@@ -426,19 +430,17 @@ try {
         video.dispatchEvent(new Event("ended"));
       });
       if (scenario === "future") {
-        await expect(page.locator(".player-next")).toHaveCount(0);
+        await expect(page.locator(".zp-upnext")).toHaveCount(0);
       } else {
         await expect(
-          page.getByRole("link", { name: "Reproduzir próximo episódio" }),
+          page.getByRole("link", { name: "Ver agora" }),
         ).toHaveAttribute("href", "/leitor?id=tt123&type=series&s=2&e=1");
         if (scenario === "disabled") {
-          await expect(page.locator(".player-next [role=status]")).toHaveCount(
-            0,
-          );
+          await expect(page.locator(".zp-upnext [role=status]")).toHaveCount(0);
         } else {
-          await expect(
-            page.locator(".player-next [role=status]"),
-          ).toContainText("15 s");
+          await expect(page.locator(".zp-upnext [role=status]")).toContainText(
+            "10 s",
+          );
           if (scenario === "cancel") {
             await page
               .getByRole("button", { name: "Cancelar", exact: true })
@@ -449,10 +451,10 @@ try {
               .getByRole("button", { name: "Retomar reprodução automática" })
               .click();
             await expect(
-              page.locator(".player-next [role=status]"),
-            ).toContainText("15 s");
+              page.locator(".zp-upnext [role=status]"),
+            ).toContainText("10 s");
           }
-          await page.clock.runFor(15000);
+          await page.clock.runFor(10000);
           await expect(page).toHaveURL(
             origin + "/leitor?id=tt123&type=series&s=2&e=1",
           );

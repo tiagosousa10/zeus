@@ -42,14 +42,16 @@ try {
     await page.getByRole("button", { name: "Controlos do leitor" }).focus();
     await expect(page.getByRole("button", { name: /Pausa/ })).toHaveCount(0);
     await expect(page.getByRole("slider", { name: "Posição" })).toHaveCount(0);
-    await page.getByRole("button", { name: "Legendas / Áudio" }).click();
+    await page.getByRole("button", { name: "Legendas", exact: true }).click();
     assert.equal(
       await page.locator("video").evaluate((v) => v.controls),
       false,
     );
     await page.keyboard.press("Escape");
     await expect(page.locator(".tv-player")).toBeVisible();
-    await page.getByRole("button", { name: "Opções", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Definições do leitor", exact: true })
+      .click();
     await page.evaluate(() => {
       const video = document.querySelector(".tv-player video");
       Object.defineProperties(video, {
@@ -59,14 +61,12 @@ try {
         buffered: { value: { length: 1, start: () => 0, end: () => 8 } },
       });
     });
-    await page
-      .getByRole("button", { name: "Informação técnica", exact: true })
-      .click();
+    await page.getByRole("button", { name: /^Informação técnica/ }).click();
     const panel = page.getByRole("region", {
-      name: "Informação técnica do vídeo",
+      name: "Informação técnica",
     });
-    await expect(panel).toContainText("1920 × 1080");
-    await expect(panel).toContainText("3.0 s");
+    await expect(panel).toContainText("1920×1080");
+    await expect(panel).toContainText("3 s");
     await expect(panel).toContainText("2 / 100");
     assert.doesNotMatch(
       await panel.innerText(),
@@ -74,9 +74,7 @@ try {
     );
     const bounds = await panel.boundingBox();
     assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width);
-    await page
-      .getByRole("button", { name: "Fechar informação técnica" })
-      .click();
+    await page.getByRole("button", { name: "Fechar menu" }).click();
     const before = await page.evaluate(() => window.qualityReads);
     await page.waitForTimeout(1100);
     assert.equal(await page.evaluate(() => window.qualityReads), before);
@@ -112,8 +110,7 @@ try {
     await page
       .getByRole("button", { name: "Janela flutuante", exact: true })
       .click();
-    await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: "Legendas / Áudio" }).click();
+    await page.getByRole("button", { name: "Legendas", exact: true }).click();
     assert.equal(
       await page.evaluate(
         () =>
@@ -123,11 +120,30 @@ try {
       "closing options and opening tracks keeps PiP active",
     );
     await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: "Opções", exact: true }).click();
     await expect(
       page.getByRole("button", { name: "Sair da janela flutuante" }),
     ).toHaveAttribute("aria-pressed", "true");
+    await page
+      .getByRole("button", { name: "Voltar (continua a tocar)" })
+      .click();
+    // Going back keeps playing in the mini player, which can open again.
+    await expect(page.locator(".tv-player.zp--mini")).toHaveAttribute(
+      "data-corner",
+      "br",
+    );
+    const miniStarts = fixture.starts.length;
+    await page.getByRole("button", { name: "Abrir leitor" }).click();
+    await expect(page.locator(".tv-player.zp--mini")).toHaveCount(0);
+    assert.equal(
+      fixture.starts.length,
+      miniStarts,
+      "mini player keeps the same provider session",
+    );
+    await page
+      .getByRole("button", { name: "Voltar (continua a tocar)" })
+      .click();
     await page.getByRole("button", { name: "Fechar", exact: true }).click();
+    await expect(page.locator(".tv-player")).toHaveCount(0);
     assert.equal(
       await page.evaluate(() => document.pictureInPictureElement),
       null,
