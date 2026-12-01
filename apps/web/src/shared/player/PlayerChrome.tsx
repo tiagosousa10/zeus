@@ -1,0 +1,810 @@
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
+import { Icon } from "./icons";
+import {
+  ASPECTS,
+  ASPECT_NAMES,
+  SLEEP_MINUTES,
+  SPEEDS,
+  aspectStyle,
+  formatTime,
+  qualityLabel,
+} from "./models";
+import { formatDelay, type Menu, type PlayerController } from "./usePlayer";
+import type { TracksController } from "./useTracks";
+import "./player.css";
+
+export type Chapter = { start: number; title: string };
+export interface ChromeProps {
+  player: PlayerController;
+  tracks: TracksController;
+  host: RefObject<HTMLDivElement | null>;
+  video: RefObject<HTMLVideoElement | null>;
+  title: string;
+  subtitle?: ReactNode;
+  leading?: ReactNode;
+  badges?: ReactNode;
+  onBack: () => void;
+  backLabel?: string;
+  chapters?: Chapter[];
+  /** Live programme instead of a seekbar. */
+  programme?: { start: number; stop: number } | null;
+  /** Buttons placed before Subtitles (episodes, next, record, channels…). */
+  actions?: ReactNode;
+  /** Centered overlays: loading, error. */
+  status?: ReactNode;
+  /** Cards and side panels (up next, channel list). */
+  aside?: ReactNode;
+  info?: [string, string][];
+  tv?: boolean;
+  className?: string;
+  style?: React.CSSProperties;
+  children: ReactNode;
+}
+
+export function PlayerChrome(props: ChromeProps) {
+  const { player, tracks, host, chapters = [], tv = false } = props;
+  const visible = player.visible;
+  const trigger = useRef<HTMLElement | null>(null);
+  const touch = useRef(false);
+  const openedMenu = useRef(player.menu);
+  // Closing a menu returns focus to the control that opened it.
+  useEffect(() => {
+    if (openedMenu.current && !player.menu) trigger.current?.focus();
+    if (!openedMenu.current && player.menu && !trigger.current)
+      trigger.current = host.current?.querySelector<HTMLElement>(
+        "[data-menu=settings]",
+      ) ?? null;
+    openedMenu.current = player.menu;
+  }, [player.menu, host]);
+  const fit = aspectStyle(player.aspect);
+  const chapter = [...chapters].reverse().find((c) => c.start <= player.current);
+  return (
+    <div
+      ref={host}
+      className={`zp ${tv ? "zp--tv" : ""} ${visible ? "" : "is-idle"} ${props.className ?? ""}`}
+      style={
+        {
+          ...props.style,
+          "--zp-fit": fit.objectFit,
+          "--zp-ratio": fit.aspectRatio ?? "auto",
+        } as React.CSSProperties
+      }
+      onClickCapture={(event) => {
+        const menuButton = (event.target as HTMLElement).closest<HTMLElement>(
+          "[data-menu]",
+        );
+        if (menuButton) trigger.current = menuButton;
+      }}
+      data-aspect={player.aspect}
+      onPointerMove={player.wake}
+      onFocusCapture={player.wake}
+      aria-label="Leitor de vídeo"
+      role="region"
+    >
+      <button
+        className="zp-skip"
+        aria-label="Controlos do leitor"
+        aria-expanded={visible}
+        onClick={player.wake}
+      >
+        Controlos
+      </button>
+      <div
+        className="zp-surface"
+        onPointerDown={(event) => {
+          touch.current = event.pointerType === "touch";
+        }}
+        onClick={(event) => {
+          if (event.target === event.currentTarget || event.target instanceof HTMLVideoElement)
+            player.surfaceClick(touch.current);
+        }}
+        onDoubleClick={() => player.surfaceDoubleClick(touch.current)}
+        onWheel={(event) => player.surfaceWheel(event.deltaY)}
+      >
+        {props.children}
+      </div>
+      <div className="zp-shade" aria-hidden="true" />
+      <header
+        className="zp-top zp-ui"
+        inert={!visible}
+        onPointerEnter={() => player.setHovering(true)}
+        onPointerLeave={() => player.setHovering(false)}
+      >
+        <button
+          className="zp-ib"
+          aria-label={props.backLabel ?? "Voltar"}
+          title={props.backLabel ?? "Voltar"}
+          onClick={props.onBack}
+        >
+          <Icon name="back" />
+        </button>
+        {props.leading}
+        <div className="zp-title">
+          <strong>{props.title}</strong>
+          {props.subtitle && <span>{props.subtitle}</span>}
+        </div>
+        <div className="zp-badges">
+          {props.badges}
+          {player.sleep && (
+            <span className="zp-badge">
+              {player.sleep === "end"
+                ? "Pára no fim"
+                : `Pára às ${new Date(player.sleep.endsAt).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" })}`}
+            </span>
+          )}
+          {qualityLabel(player.videoSize.height) && (
+            <span className="zp-badge">{qualityLabel(player.videoSize.height)}</span>
+          )}
+        </div>
+      </header>
+      {props.status}
+      {props.aside}
+      {player.menu && (
+        <MenuPanel
+          {...props}
+          menu={player.menu}
+          chapterTitle={chapter?.title}
+        />
+      )}
+      <footer
+        className="zp-bottom zp-ui"
+        inert={!visible}
+        onPointerEnter={() => player.setHovering(true)}
+        onPointerLeave={() => player.setHovering(false)}
+      >
+        {props.programme !== undefined ? (
+          <ProgrammeBar programme={props.programme} />
+        ) : (
+          <Seekbar player={player} chapters={chapters} />
+        )}
+        <div className="zp-row">
+          {!player.live && (
+            <button
+              className="zp-ib zp-ib--big"
+              aria-label={player.paused ? "Reproduzir" : "Pausar"}
+              title="Reproduzir/Pausa (Espaço, K)"
+              onClick={player.toggle}
+            >
+              <Icon name={player.paused ? "play" : "pause"} />
+            </button>
+          )}
+          {!player.live && (
+            <>
+              <button
+                className="zp-ib zp-ib--skip"
+                aria-label="Recuar 10 segundos"
+                title="Recuar (←, J)"
+                onClick={() => player.seekBy(-10)}
+              >
+                <Icon name="back10" />
+                <small>10</small>
+              </button>
+              <button
+                className="zp-ib zp-ib--skip"
+                aria-label="Avançar 10 segundos"
+                title="Avançar (→, L)"
+                onClick={() => player.seekBy(10)}
+              >
+                <Icon name="forward10" />
+                <small>10</small>
+              </button>
+            </>
+          )}
+          {props.tv && props.programme !== undefined && (
+            <span className="zp-live">Em direto</span>
+          )}
+          <div className="zp-vol">
+            <button
+              className="zp-ib"
+              aria-label={player.muted ? "Activar som" : "Silenciar"}
+              title="Som (M)"
+              onClick={player.toggleMute}
+            >
+              <Icon name={player.muted || player.volume === 0 ? "mute" : "volume"} />
+            </button>
+            <input
+              type="range"
+              min="0"
+              max="1"
+              step="0.05"
+              aria-label="Volume"
+              value={player.muted ? 0 : player.volume}
+              style={{ "--zp-fill": `${(player.muted ? 0 : player.volume) * 100}%` } as React.CSSProperties}
+              onChange={(event) => player.setVolume(Number(event.target.value))}
+            />
+          </div>
+          {player.live ? (
+            <span className="zp-time">
+              {new Date().toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" })}
+            </span>
+          ) : (
+            player.duration > 0 && (
+              <button
+                className="zp-time"
+                title="Alternar tempo restante"
+                onClick={() => player.setShowRemaining((old) => !old)}
+              >
+                {player.showRemaining
+                  ? `−${formatTime(Math.max(0, player.duration - player.current))}`
+                  : `${formatTime(player.current)} / ${formatTime(player.duration)}`}
+              </button>
+            )
+          )}
+          {chapter && <span className="zp-chapter">{chapter.title}</span>}
+          <span className="zp-grow" />
+          {props.actions}
+          <MenuButton player={player} menu="subs" label="Legendas" title="Legendas (C)" icon="subs" />
+          <MenuButton player={player} menu="audio" label="Áudio" icon="audio" />
+          <MenuButton player={player} menu="settings" label="Definições do leitor" icon="settings" />
+          {document.pictureInPictureEnabled && (
+            <button
+              className="zp-ib"
+              aria-label="Janela flutuante"
+              title="Janela flutuante"
+              onClick={() => void player.togglePip()}
+            >
+              <Icon name="pip" />
+            </button>
+          )}
+          <button
+            className="zp-ib"
+            aria-label={player.fullscreen ? "Sair do ecrã inteiro" : "Ecrã inteiro"}
+            title="Ecrã inteiro (F)"
+            onClick={player.toggleFullscreen}
+          >
+            <Icon name={player.fullscreen ? "exitFull" : "full"} />
+          </button>
+        </div>
+      </footer>
+      <p className={`zp-osd ${player.osd ? "is-on" : ""}`} role="status">
+        {player.osd}
+      </p>
+    </div>
+  );
+}
+
+function MenuButton({
+  player,
+  menu,
+  label,
+  title,
+  icon,
+}: {
+  player: PlayerController;
+  menu: Menu;
+  label: string;
+  title?: string;
+  icon: string;
+}) {
+  const open =
+    player.menu === menu ||
+    (menu === "settings" && ["speed", "aspect", "quality", "sleep"].includes(player.menu ?? ""));
+  return (
+    <button
+      className={`zp-ib ${open ? "is-on" : ""}`}
+      aria-label={label}
+      title={title ?? label}
+      aria-expanded={open}
+      data-menu={menu}
+      onClick={() => player.openMenu(open ? null : menu)}
+    >
+      <Icon name={icon} />
+    </button>
+  );
+}
+
+function Seekbar({ player, chapters }: { player: PlayerController; chapters: Chapter[] }) {
+  const [preview, setPreview] = useState<number | null>(null);
+  const [drag, setDrag] = useState<number | null>(null);
+  const dragging = useRef(false);
+  const { duration } = player;
+  const position = drag ?? Math.min(player.current, duration);
+  const percent = (time: number) => (duration ? (time / duration) * 100 : 0);
+  const tip = drag ?? preview;
+  const tipChapter =
+    tip !== null ? [...chapters].reverse().find((c) => c.start <= tip) : undefined;
+  return (
+    <div
+      className="zp-seek"
+      onPointerMove={(event) => {
+        if (!duration) return;
+        const bounds = event.currentTarget.getBoundingClientRect();
+        setPreview(
+          Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width)) * duration,
+        );
+      }}
+      onPointerLeave={() => setPreview(null)}
+    >
+      <div className="zp-rail">
+        {player.buffered.map((range) => (
+          <i
+            key={range.start}
+            className="zp-buf"
+            style={{ left: `${percent(range.start)}%`, width: `${percent(range.end - range.start)}%` }}
+          />
+        ))}
+        {preview !== null && <i className="zp-ghost" style={{ width: `${percent(preview)}%` }} />}
+        <i className="zp-played" style={{ width: `${percent(position)}%` }} />
+        {chapters
+          .filter((c) => c.start > 0 && c.start < duration)
+          .map((c) => (
+            <span key={c.start} className="zp-chap" style={{ left: `${percent(c.start)}%` }} />
+          ))}
+        <span className="zp-knob" style={{ left: `${percent(position)}%` }} />
+      </div>
+      {tip !== null && duration > 0 && (
+        <span
+          className="zp-tip"
+          style={{ left: `clamp(40px, ${percent(tip)}%, calc(100% - 40px))` }}
+        >
+          <b>{formatTime(tip)}</b>
+          {tipChapter && tipChapter.title}
+        </span>
+      )}
+      <input
+        type="range"
+        min="0"
+        max={duration || 1}
+        step="0.1"
+        value={position}
+        disabled={!duration}
+        aria-label="Posição no vídeo"
+        aria-valuetext={`${formatTime(position)} de ${formatTime(duration)}`}
+        onPointerDown={() => {
+          dragging.current = true;
+          setDrag(position);
+        }}
+        onPointerUp={(event) => {
+          dragging.current = false;
+          player.seekTo(Number(event.currentTarget.value));
+          setDrag(null);
+        }}
+        onPointerCancel={() => {
+          dragging.current = false;
+          setDrag(null);
+        }}
+        onChange={(event) => {
+          const value = Number(event.target.value);
+          // A pointer drag only previews; keyboard changes seek immediately.
+          if (dragging.current) setDrag(value);
+          else player.seekTo(value);
+        }}
+      />
+    </div>
+  );
+}
+
+function ProgrammeBar({ programme }: { programme: { start: number; stop: number } | null }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 15000);
+    return () => clearInterval(timer);
+  }, []);
+  if (!programme) return <div className="zp-epg" />;
+  const time = (value: number) =>
+    new Date(value).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" });
+  const ratio = Math.max(0, Math.min(1, (now - programme.start) / (programme.stop - programme.start)));
+  return (
+    <div className="zp-epg">
+      <span>{time(programme.start)}</span>
+      <div className="zp-rail" role="progressbar" aria-label="Progresso do programa" aria-valuenow={Math.round(ratio * 100)}>
+        <i className="zp-played" style={{ width: `${ratio * 100}%` }} />
+      </div>
+      <span>{time(programme.stop)}</span>
+      <b>{Math.max(0, Math.round((programme.stop - now) / 60000))} min restantes</b>
+    </div>
+  );
+}
+
+function Option({
+  children,
+  value,
+  selected,
+  chevron,
+  onClick,
+  hint,
+}: {
+  children: ReactNode;
+  value?: ReactNode;
+  selected?: boolean;
+  chevron?: boolean;
+  hint?: ReactNode;
+  onClick: () => void;
+}) {
+  return (
+    <button className={`zp-opt ${selected ? "is-sel" : ""}`} aria-pressed={selected} onClick={onClick}>
+      <span className="zp-chk">{selected && <Icon name="check" />}</span>
+      <span className="zp-opt__t">
+        {children}
+        {hint && <small>{hint}</small>}
+      </span>
+      {value !== undefined && <span className="zp-opt__v">{value}</span>}
+      {chevron && (
+        <span className="zp-opt__c">
+          <Icon name="chevron" />
+        </span>
+      )}
+    </button>
+  );
+}
+
+const MENU_TITLES: Record<Menu, string> = {
+  settings: "Definições",
+  speed: "Velocidade",
+  aspect: "Aspecto",
+  quality: "Qualidade",
+  sleep: "Temporizador",
+  subs: "Legendas",
+  audio: "Áudio",
+  info: "Informação técnica",
+  keys: "Atalhos",
+};
+const speedName = (value: number) =>
+  value === 1 ? "Normal" : `${String(value).replace(".", ",")}×`;
+
+function MenuPanel(props: ChromeProps & { menu: Menu; chapterTitle?: string }) {
+  const { player, tracks, menu } = props;
+  const root = useRef<HTMLElement>(null);
+  const sub = ["speed", "aspect", "quality", "sleep"].includes(menu);
+  useEffect(() => {
+    root.current?.querySelector<HTMLButtonElement>(".zp-opt, .zp-step button")?.focus({ preventScroll: true });
+  }, [menu]);
+  const pick = (action: () => void) => () => {
+    action();
+    player.setMenu(sub ? "settings" : null);
+  };
+  return (
+    <section
+      ref={root}
+      className={`zp-menu zp-ui zp-menu--${menu}`}
+      role="region"
+      aria-label={MENU_TITLES[menu]}
+      onPointerEnter={() => player.setHovering(true)}
+      onPointerLeave={() => player.setHovering(false)}
+    >
+      <header>
+        {sub && (
+          <button className="zp-ib zp-ib--sm" aria-label="Voltar às definições" onClick={() => player.setMenu("settings")}>
+            <Icon name="back" />
+          </button>
+        )}
+        <strong>{MENU_TITLES[menu]}</strong>
+        <button className="zp-ib zp-ib--sm" aria-label="Fechar menu" onClick={() => player.setMenu(null)}>
+          <Icon name="close" />
+        </button>
+      </header>
+      {menu === "settings" && (
+        <>
+          {!player.live && (
+            <Option value={speedName(player.speed)} chevron onClick={() => player.setMenu("speed")}>
+              Velocidade
+            </Option>
+          )}
+          <Option value={ASPECT_NAMES[player.aspect]} chevron onClick={() => player.setMenu("aspect")}>
+            Aspecto
+          </Option>
+          {tracks.qualities.length > 1 && (
+            <Option
+              value={tracks.activeQuality < 0 ? `Auto${player.videoSize.height ? ` · ${qualityLabel(player.videoSize.height)}` : ""}` : tracks.qualities[tracks.activeQuality]?.label}
+              chevron
+              onClick={() => player.setMenu("quality")}
+            >
+              Qualidade
+            </Option>
+          )}
+          <Option
+            value={player.sleep === null ? "Desligado" : player.sleep === "end" ? "No fim" : "Ligado"}
+            chevron
+            onClick={() => player.setMenu("sleep")}
+          >
+            Temporizador
+          </Option>
+          <div className="zp-sep" />
+          <Option onClick={pick(() => player.screenshot(props.title))}>Captura de ecrã</Option>
+          <Option value="I" onClick={() => player.setMenu("info")}>
+            Informação técnica
+          </Option>
+          <Option value="?" onClick={() => player.setMenu("keys")}>
+            Atalhos de teclado
+          </Option>
+        </>
+      )}
+      {menu === "speed" &&
+        SPEEDS.map((value) => (
+          <Option key={value} selected={player.speed === value} onClick={pick(() => player.setSpeed(value))}>
+            {speedName(value)}
+          </Option>
+        ))}
+      {menu === "aspect" &&
+        ASPECTS.map((value) => (
+          <Option key={value} selected={player.aspect === value} onClick={pick(() => player.cycleAspect(value))}>
+            {ASPECT_NAMES[value]}
+          </Option>
+        ))}
+      {menu === "quality" && (
+        <>
+          <Option selected={tracks.activeQuality < 0} onClick={pick(() => tracks.selectQuality(-1))}>
+            Automática
+          </Option>
+          {tracks.qualities.map((q) => (
+            <Option key={q.id} selected={tracks.activeQuality === q.id} onClick={pick(() => tracks.selectQuality(q.id))}>
+              {q.label}
+            </Option>
+          ))}
+        </>
+      )}
+      {menu === "sleep" && (
+        <>
+          <Option selected={player.sleep === null} onClick={pick(() => player.startSleep(null))}>
+            Desligado
+          </Option>
+          {SLEEP_MINUTES.map((minutes) => (
+            <Option key={minutes} onClick={pick(() => player.startSleep(minutes))}>
+              {minutes < 60 ? `${minutes} min` : `${minutes / 60} h`}
+            </Option>
+          ))}
+          {!player.live && (
+            <Option selected={player.sleep === "end"} onClick={pick(() => player.startSleep("end"))}>
+              No fim deste vídeo
+            </Option>
+          )}
+        </>
+      )}
+      {menu === "subs" && (
+        <>
+          <Option selected={tracks.activeSub < 0} onClick={() => tracks.selectSub(-1)}>
+            Desligadas
+          </Option>
+          {tracks.subs.map((track) => (
+            <Option key={track.id} selected={tracks.activeSub === track.id} onClick={() => tracks.selectSub(track.id)}>
+              {track.label}
+              {track.tag && <span className="zp-flag">{track.tag}</span>}
+            </Option>
+          ))}
+          {!tracks.subs.length && <p className="zp-empty">Este vídeo não tem legendas.</p>}
+          {tracks.activeSub >= 0 && (
+            <>
+              <div className="zp-sep" />
+              <Stepper
+                label="Atraso"
+                value={formatDelay(tracks.subDelay)}
+                onMinus={() => tracks.setSubDelay(tracks.subDelay - 0.1)}
+                onPlus={() => tracks.setSubDelay(tracks.subDelay + 0.1)}
+                onReset={() => tracks.setSubDelay(0)}
+              />
+            </>
+          )}
+        </>
+      )}
+      {menu === "audio" && (
+        <>
+          {tracks.audio.map((track) => (
+            <Option key={track.id} selected={tracks.activeAudio === track.id} onClick={() => tracks.selectAudio(track.id)}>
+              {track.label}
+            </Option>
+          ))}
+          {tracks.audio.length < 2 && <p className="zp-empty">Este vídeo tem uma só faixa de áudio.</p>}
+          <div className="zp-sep" />
+          <Option selected={player.night} hint="Suaviza picos de som" onClick={player.toggleNight}>
+            Modo noite
+          </Option>
+        </>
+      )}
+      {menu === "info" && <InfoPanel {...props} />}
+      {menu === "keys" && <KeysPanel live={player.live} />}
+    </section>
+  );
+}
+
+function Stepper({
+  label,
+  value,
+  onMinus,
+  onPlus,
+  onReset,
+}: {
+  label: string;
+  value: string;
+  onMinus: () => void;
+  onPlus: () => void;
+  onReset: () => void;
+}) {
+  return (
+    <div className="zp-step">
+      <span>{label}</span>
+      <button aria-label={`${label} menos 0,1 s`} onClick={onMinus}>
+        −
+      </button>
+      <output>{value}</output>
+      <button aria-label={`${label} mais 0,1 s`} onClick={onPlus}>
+        +
+      </button>
+      <button aria-label={`Repor ${label.toLowerCase()}`} onClick={onReset}>
+        ↺
+      </button>
+    </div>
+  );
+}
+
+function InfoPanel({ player, video: videoRef, info = [] }: ChromeProps) {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => tick((n) => n + 1), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const video = videoRef.current;
+  const quality = video?.getVideoPlaybackQuality?.();
+  let ahead = 0;
+  if (video)
+    for (let i = 0; i < video.buffered.length; i++)
+      if (video.buffered.start(i) <= video.currentTime && video.buffered.end(i) >= video.currentTime)
+        ahead = video.buffered.end(i) - video.currentTime;
+  const rows: [string, string][] = [
+    ["Vídeo", player.videoSize.width ? `${player.videoSize.width}×${player.videoSize.height}` : "—"],
+    ["Qualidade", qualityLabel(player.videoSize.height) || "—"],
+    ["Fotogramas perdidos", quality ? String(quality.droppedVideoFrames) : "—"],
+    ["Em buffer", `${Math.round(ahead)} s`],
+    ...info,
+  ];
+  return (
+    <dl className="zp-info">
+      {rows.map(([label, value]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function KeysPanel({ live }: { live: boolean }) {
+  const keys: [string, string][] = [
+    ["Reproduzir/Pausa", "Espaço · K"],
+    ...(live
+      ? ([
+          ["Mudar de canal", "↑ ↓ · 0–9"],
+          ["Lista de canais", "Enter"],
+        ] as [string, string][])
+      : ([
+          ["Recuar/Avançar", "← → · J L"],
+          ["Volume", "↑ ↓ · roda"],
+          ["Velocidade", "< · >"],
+          ["Próximo episódio", "N"],
+        ] as [string, string][])),
+    ["Legendas on/off", "C"],
+    ["Atraso das legendas", "Z · X"],
+    ["Aspecto", "A"],
+    ["Som", "M"],
+    ["Ecrã inteiro", "F · duplo clique"],
+    ["Informação técnica", "I"],
+    ["Fechar / voltar", "Esc"],
+  ];
+  return (
+    <dl className="zp-keys">
+      {keys.map(([label, key]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>
+            <kbd>{key}</kbd>
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+export function PlayerLoading({ label }: { label: string }) {
+  return (
+    <div className="zp-center" role="status">
+      <div className="zp-loading">
+        <span className="zp-spin" aria-hidden="true" />
+        <p>{label}</p>
+      </div>
+    </div>
+  );
+}
+
+export function PlayerError({
+  title = "Não foi possível reproduzir",
+  message,
+  onRetry,
+  children,
+}: {
+  title?: string;
+  message: string;
+  onRetry?: () => void;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="zp-center">
+      <div className="zp-error zp-ui" role="alert">
+        <span className="zp-error__icon">
+          <Icon name="warning" />
+        </span>
+        <h2>{title}</h2>
+        <p>{message}</p>
+        <div className="zp-error__actions">
+          {onRetry && (
+            <button className="zp-pill zp-pill--primary" onClick={onRetry} autoFocus>
+              Tentar de novo
+            </button>
+          )}
+          {children}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function UpNext({
+  thumbnail,
+  label,
+  title,
+  remaining,
+  total,
+  onPlay,
+  onCancel,
+  onResume,
+  playHref,
+  children,
+}: {
+  thumbnail?: string;
+  label: string;
+  title: string;
+  remaining?: number | null;
+  total: number;
+  onPlay?: () => void;
+  onCancel?: () => void;
+  /** Offered after a cancel, so autoplay can be switched back on. */
+  onResume?: () => void;
+  playHref?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <aside className="zp-upnext zp-ui" aria-label="Próximo episódio">
+      <div className="zp-upnext__thumb">
+        {thumbnail && <img src={thumbnail} alt="" />}
+        {remaining != null && (
+          <i style={{ transform: `scaleX(${1 - remaining / total})` }} />
+        )}
+      </div>
+      <div className="zp-upnext__meta">
+        {remaining != null ? (
+          <small role="status">Próximo episódio em {remaining} s</small>
+        ) : (
+          <small>A seguir</small>
+        )}
+        <strong>{label} · {title}</strong>
+        <div className="zp-upnext__btns">
+          {playHref ? (
+            <a className="zp-pill zp-pill--primary" href={playHref}>
+              Ver agora
+            </a>
+          ) : (
+            <button className="zp-pill zp-pill--primary" onClick={onPlay}>
+              Ver agora
+            </button>
+          )}
+          {onCancel && remaining != null && (
+            <button className="zp-pill" onClick={onCancel}>
+              Cancelar
+            </button>
+          )}
+          {onResume && remaining == null && (
+            <button className="zp-pill" onClick={onResume}>
+              Retomar reprodução automática
+            </button>
+          )}
+        </div>
+        {children}
+      </div>
+    </aside>
+  );
+}
