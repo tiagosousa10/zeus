@@ -16,13 +16,15 @@
   font-family:
     -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", Inter,
     system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.35;
   letter-spacing: -0.011em;
 }
 .zp--tv {
   --zp-accent: #7de3f0;
   --zp-on-accent: #0b1214;
 }
-.zp.is-idle {
+.zp.is-idle:not(.zp--mini) {
   cursor: none;
 }
 .zp button {
@@ -93,7 +95,11 @@
 .zp.is-idle .zp-ui,
 .zp.is-idle .zp-shade {
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
+  transition:
+    opacity 0.18s,
+    visibility 0s 0.18s;
 }
 
 .zp-ib {
@@ -129,12 +135,6 @@
 .zp-ib--sm svg {
   width: 16px;
   height: 16px;
-}
-.zp-ib--skip small {
-  position: absolute;
-  font-size: 8px;
-  font-weight: 700;
-  top: 17px;
 }
 .zp-ib--rec {
   color: #ff5a4e;
@@ -188,14 +188,12 @@
   border: 1px solid #ffffff22;
   white-space: nowrap;
 }
-.zp-badge--live,
-.zp-live {
+.zp-badge--live {
   color: var(--zp-accent);
   background: #7de3f017;
   border: 1px solid #7de3f055;
 }
-.zp-badge--live::before,
-.zp-live::before {
+.zp-badge--live::before {
   content: "";
   display: inline-block;
   width: 7px;
@@ -204,15 +202,6 @@
   background: var(--zp-accent);
   margin-right: 6px;
   vertical-align: 1px;
-}
-.zp-live {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  padding: 4px 8px;
-  border-radius: 6px;
-  margin: 0 6px;
 }
 .zp-logo {
   width: 44px;
@@ -624,6 +613,7 @@ button.zp-time:hover {
 }
 .zp.is-idle .zp-error {
   opacity: 1;
+  visibility: visible;
   pointer-events: auto;
 }
 .zp-error__icon {
@@ -679,6 +669,7 @@ button.zp-time:hover {
 }
 .zp.is-idle .zp-upnext {
   opacity: 1;
+  visibility: visible;
   pointer-events: auto;
 }
 .zp-upnext__thumb {
@@ -919,4 +910,83 @@ button.zp-time:hover {
   font-size: 12px;
   color: var(--zp-dim);
   margin-top: 6px;
+}
+
+.zp-channels {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.zp-channels button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px;
+  border-radius: 12px;
+  text-align: left;
+}
+.zp-channels button:hover,
+.zp-channels button[aria-pressed="true"] {
+  background: #ffffff14;
+}
+.zp-channels button[aria-pressed="true"] strong {
+  color: var(--zp-accent);
+}
+.zp-channels .zp-logo {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  font-size: 11px;
+}
+.zp-channels strong {
+  font-size: 14px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.zp-channels__n {
+  width: 28px;
+  font-size: 12px;
+  color: var(--zp-dim);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  flex: none;
+}
+.zp-channels__pages {
+  justify-content: space-between;
+  margin-top: 12px;
+}
+
+.zp-menu,
+.zp-upnext,
+.zp-side {
+  z-index: 3;
+}
+@media (max-width: 720px) {
+  .zp-row {
+    flex-wrap: wrap;
+  }
+  .zp-menu {
+    bottom: 140px;
+  }
+}
+
+/* Side panels sit beside the controls instead of covering them. */
+@media (min-width: 721px) {
+  .zp:has(.zp-side) .zp-top,
+  .zp:has(.zp-side) .zp-bottom,
+  .zp:has(.zp-side) .zp-menu {
+    right: calc(min(380px, 100%) + 16px);
+  }
+}
+
+.zp-title span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
 }

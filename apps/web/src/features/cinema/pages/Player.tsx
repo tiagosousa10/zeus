@@ -117,7 +117,11 @@ export default function Player() {
         -1,
       );
     },
-    [preferences.subtitles, preferences.subtitleLanguages, preferences.language],
+    [
+      preferences.subtitles,
+      preferences.subtitleLanguages,
+      preferences.language,
+    ],
   );
   const tracks = useTracks({
     video,
@@ -144,7 +148,9 @@ export default function Player() {
     settings,
     tracks,
     onBack: () => location.assign(back),
-    onNext: nextParams ? () => location.assign(`/leitor?${nextParams}`) : undefined,
+    onNext: nextParams
+      ? () => location.assign(`/leitor?${nextParams}`)
+      : undefined,
     media: meta.data
       ? {
           title: season
@@ -209,7 +215,9 @@ export default function Player() {
     "--subtitle-color":
       preferences.subtitleColor === "#ffe45c" ? "#ffe45c" : "#ffffff",
     "--subtitle-bg":
-      preferences.subtitleBackground === "caixa" ? "rgba(0,0,0,.8)" : "transparent",
+      preferences.subtitleBackground === "caixa"
+        ? "rgba(0,0,0,.8)"
+        : "transparent",
     "--subtitle-shadow":
       (preferences.subtitleBackground || "sombra") === "sombra"
         ? "0 2px 3px #000, 0 0 4px #000"
@@ -231,7 +239,11 @@ export default function Player() {
         subtitle={
           season
             ? `T${season} · E${episode}`
-            : [meta.data?.releaseInfo, meta.data?.genres?.[0], meta.data?.runtime]
+            : [
+                meta.data?.releaseInfo,
+                meta.data?.genres?.[0],
+                meta.data?.runtime,
+              ]
                 .filter(Boolean)
                 .join(" · ") || "Cinema"
         }
@@ -284,7 +296,9 @@ export default function Player() {
               </a>
             </PlayerError>
           ) : (
-            (status || waiting) && <PlayerLoading label={status || "A carregar vídeo…"} />
+            (status || waiting) && (
+              <PlayerLoading label={status || "A carregar vídeo…"} />
+            )
           )
         }
         aside={
@@ -293,7 +307,9 @@ export default function Player() {
               <UpNext
                 thumbnail={nextEpisode.thumbnail}
                 label={`T${nextEpisode.season} · E${nextEpisode.episode}`}
-                title={nextEpisode.name || nextEpisode.title || "Próximo episódio"}
+                title={
+                  nextEpisode.name || nextEpisode.title || "Próximo episódio"
+                }
                 remaining={countdown}
                 total={settings.upNextSeconds}
                 playHref={`/leitor?${nextParams}`}
@@ -321,17 +337,23 @@ export default function Player() {
                     <Icon name="close" />
                   </button>
                 </header>
-                <div className="zp-chips" role="tablist" aria-label="Temporadas">
-                  {[...new Set(episodes.map((item) => item.season))].map((value) => (
-                    <button
-                      key={value}
-                      role="tab"
-                      aria-selected={episodeSeason === value}
-                      onClick={() => setEpisodeSeason(value)}
-                    >
-                      Temporada {value}
-                    </button>
-                  ))}
+                <div
+                  className="zp-chips"
+                  role="tablist"
+                  aria-label="Temporadas"
+                >
+                  {[...new Set(episodes.map((item) => item.season))].map(
+                    (value) => (
+                      <button
+                        key={value}
+                        role="tab"
+                        aria-selected={episodeSeason === value}
+                        onClick={() => setEpisodeSeason(value)}
+                      >
+                        Temporada {value}
+                      </button>
+                    ),
+                  )}
                 </div>
                 <ol className="zp-eps">
                   {episodes
@@ -340,11 +362,19 @@ export default function Player() {
                       <li key={item.id}>
                         <a
                           href={`/titulo?id=${id}&type=series&s=${item.season}&e=${item.episode}`}
-                          aria-current={item.id === videoId ? "true" : undefined}
+                          aria-current={
+                            item.id === videoId ? "true" : undefined
+                          }
                         >
                           <span className="zp-eps__art">
-                            {item.thumbnail && <img src={item.thumbnail} alt="" loading="lazy" />}
-                            <i style={{ transform: `scaleX(${progressRatio(progress[item.id])})` }} />
+                            {item.thumbnail && (
+                              <img src={item.thumbnail} alt="" loading="lazy" />
+                            )}
+                            <i
+                              style={{
+                                transform: `scaleX(${progressRatio(progress[item.id])})`,
+                              }}
+                            />
                           </span>
                           <span>
                             <b>{item.name ?? item.title ?? "Episódio"}</b>
@@ -407,7 +437,11 @@ export default function Player() {
               src={track.url}
               kind="subtitles"
               srcLang={track.lang}
-              label={track.addonName ? `${track.lang} · ${track.addonName}` : track.lang}
+              label={
+                track.addonName
+                  ? `${track.lang} · ${track.addonName}`
+                  : track.lang
+              }
             />
           ))}
         </video>

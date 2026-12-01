@@ -436,13 +436,11 @@ try {
           page.getByRole("link", { name: "Ver agora" }),
         ).toHaveAttribute("href", "/leitor?id=tt123&type=series&s=2&e=1");
         if (scenario === "disabled") {
-          await expect(page.locator(".zp-upnext [role=status]")).toHaveCount(
-            0,
-          );
+          await expect(page.locator(".zp-upnext [role=status]")).toHaveCount(0);
         } else {
-          await expect(
-            page.locator(".zp-upnext [role=status]"),
-          ).toContainText("10 s");
+          await expect(page.locator(".zp-upnext [role=status]")).toContainText(
+            "10 s",
+          );
           if (scenario === "cancel") {
             await page
               .getByRole("button", { name: "Cancelar", exact: true })

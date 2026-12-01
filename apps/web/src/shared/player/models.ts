@@ -63,7 +63,9 @@ export function qualityLabel(height: number) {
 export function stepSpeed(current: number, direction: 1 | -1) {
   if (direction > 0)
     return SPEEDS.find((speed) => speed > current + 0.001) ?? SPEEDS.at(-1)!;
-  return [...SPEEDS].reverse().find((speed) => speed < current - 0.001) ?? SPEEDS[0];
+  return (
+    [...SPEEDS].reverse().find((speed) => speed < current - 0.001) ?? SPEEDS[0]
+  );
 }
 
 export const nextAspect = (aspect: Aspect) =>

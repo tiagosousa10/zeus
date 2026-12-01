@@ -128,11 +128,7 @@ try {
     { width: 1440, height: 810 },
   ]) {
     await page.setViewportSize(viewport);
-    for (const selector of [
-      ".tv-player-modal",
-      ".tv-player",
-      ".tv-player video",
-    ]) {
+    for (const selector of [".tv-player", ".tv-player video"]) {
       await expect
         .poll(() => page.locator(selector).boundingBox(), {
           message: `${selector} must fill the viewport after resize`,
@@ -195,7 +191,7 @@ try {
       (n) =>
         document.querySelector(".tv-player-error") ||
         document
-          .querySelector(".tv-player-loading")
+          .querySelector(".tv-player .zp-loading")
           ?.textContent?.includes(`${n}/5`),
       i,
     );
@@ -209,22 +205,31 @@ try {
     .getByRole("button", { name: "Tentar de novo", exact: true })
     .click();
   await page.waitForFunction(() =>
-    document.querySelector(".tv-player-loading")?.textContent?.includes("1/5"),
+    document
+      .querySelector(".tv-player .zp-loading")
+      ?.textContent?.includes("1/5"),
   );
   assert.equal(starts, 7);
   const toggle = page.getByRole("button", { name: "Controlos do leitor" });
+  // A keyboard shortcut: it only appears when it receives focus.
+  const pressToggle = async () => {
+    await toggle.focus();
+    await page.keyboard.press("Enter");
+  };
   if ((await toggle.getAttribute("aria-expanded")) === "false")
-    await toggle.click();
+    await pressToggle();
   assert.equal(await toggle.getAttribute("aria-expanded"), "true");
   await page.getByRole("button", { name: "Canais", exact: true }).click();
   await page.screenshot({ path: out + "/player-controls.png" });
   assert.ok(
-    (await page.locator(".tv-player-bottom").boundingBox()).height < 220,
+    (await page.locator(".tv-player .zp-bottom").boundingBox()).height < 220,
   );
-  await toggle.click();
+  await pressToggle();
+  assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+  // Moving the pointer brings the controls back, as on Apple TV.
   await page.mouse.move(600, 400);
   await page.mouse.move(800, 500);
-  assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+  assert.equal(await toggle.getAttribute("aria-expanded"), "true");
   await page.getByRole("button", { name: "Fechar", exact: true }).click();
   await page.clock.fastForward(120000);
   assert.equal(starts, 7, "close cancels retry");
@@ -245,7 +250,7 @@ try {
   await page.locator(".tv-channel-main").first().click();
   await page.getByText("A ligar ao vídeo…", { exact: true }).waitFor();
   await page.clock.fastForward(20001);
-  await page.getByText("A tentar novamente · 1/5", { exact: true }).waitFor();
+  await page.getByText("A religar… 1/5", { exact: true }).waitFor();
   await page.getByRole("button", { name: "Fechar", exact: true }).click();
   await Promise.all(pending.map((release) => release()));
   assert.deepEqual(errors, []);

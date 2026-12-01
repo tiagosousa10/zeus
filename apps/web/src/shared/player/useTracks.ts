@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 import type Hls from "hls.js";
 import {
   qualityLabel,
@@ -60,7 +66,9 @@ export function useTracks({
   const lastSub = useRef(0);
   const applied = useRef({ audio: false, sub: false });
   const delay = useRef(0);
-  const originals = useRef(new WeakMap<TextTrackCue, { start: number; end: number }>());
+  const originals = useRef(
+    new WeakMap<TextTrackCue, { start: number; end: number }>(),
+  );
 
   const shiftCues = useCallback(() => {
     const element = video.current;
@@ -110,12 +118,17 @@ export function useTracks({
     setQualities(
       (player?.levels ?? []).map((level, id) => ({
         id,
-        label: [qualityLabel(level.height) || `${level.height}p`, level.bitrate ? `${(level.bitrate / 1e6).toFixed(1)} Mb/s` : ""]
+        label: [
+          qualityLabel(level.height) || `${level.height}p`,
+          level.bitrate ? `${(level.bitrate / 1e6).toFixed(1)} Mb/s` : "",
+        ]
           .filter(Boolean)
           .join(" · "),
       })),
     );
-    setActiveQuality(player ? (player.autoLevelEnabled ? -1 : player.currentLevel) : -1);
+    setActiveQuality(
+      player ? (player.autoLevelEnabled ? -1 : player.currentLevel) : -1,
+    );
   }, [video, hls]);
 
   const selectAudio = useCallback(
@@ -130,7 +143,8 @@ export function useTracks({
       setActiveAudio(id);
       if (remember) {
         const track = audio[id];
-        if (track) store(contentKey, "audio", { lang: track.lang, label: track.label });
+        if (track)
+          store(contentKey, "audio", { lang: track.lang, label: track.label });
       }
     },
     [video, hls, audio, contentKey],
@@ -234,7 +248,9 @@ export function useTracks({
       attachHls();
       refresh();
     };
-    const lists = [element.textTracks, element.audioTracks].filter(Boolean) as EventTarget[];
+    const lists = [element.textTracks, element.audioTracks].filter(
+      Boolean,
+    ) as EventTarget[];
     element.addEventListener("loadedmetadata", update);
     element.addEventListener("canplay", update);
     for (const list of lists) {

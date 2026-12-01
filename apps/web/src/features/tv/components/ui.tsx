@@ -10,7 +10,7 @@ import { createPortal } from "react-dom";
 import type { TVChannel, Programme } from "../models/types";
 const modalStack: HTMLElement[] = [];
 let restoreDocumentOverflow = () => {};
-function lockDocumentScroll() {
+export function lockDocumentScroll() {
   // html remains the viewport scroller when global styles set overflow-x: clip.
   // Preserve each axis (including inline priorities) rather than a lossy shorthand.
   const snapshots = [document.documentElement, document.body].map(
@@ -34,6 +34,7 @@ function lockDocumentScroll() {
   };
 }
 let originalFocus: HTMLElement | null = null;
+export const hasOpenModal = () => modalStack.length > 0;
 export function ownsModalInteraction(element: HTMLElement | null) {
   return !!element && !!modalStack.at(-1)?.contains(element);
 }
@@ -42,13 +43,11 @@ export function Modal({
   children,
   onClose,
   className = "",
-  fullViewport = false,
 }: {
   title: string;
   children: ReactNode;
   onClose: () => void;
   className?: string;
-  fullViewport?: boolean;
 }) {
   const previousFocus = useRef(document.activeElement as HTMLElement | null);
   const closeRef = useRef(onClose);
@@ -109,7 +108,7 @@ export function Modal({
   }, []);
   return createPortal(
     <div
-      className={`tv-modal${fullViewport ? " tv-modal-full-viewport" : ""}`}
+      className="tv-modal"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}

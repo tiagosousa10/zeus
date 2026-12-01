@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 import {
   ASPECT_NAMES,
   nextAspect,
@@ -37,21 +43,27 @@ export interface PlayerOptions {
   onChannels?: () => void;
   onBack?: () => void;
   media?: { title: string; artist?: string; artwork?: string };
+  /** Position and length known by the owner (remuxed streams restart at an offset). */
+  timeline?: { current: number; duration: number };
 }
 
 const AUDIO_KEY = "zeus.player.audio";
 const editable = (target: EventTarget | null) =>
   target instanceof HTMLElement &&
-  !!target.closest("input:not([type=range]),select,textarea,[contenteditable=true]");
+  !!target.closest(
+    "input:not([type=range]),select,textarea,[contenteditable=true]",
+  );
 
 export function usePlayer(options: PlayerOptions) {
-  const { video, host, settings, tracks, live = false } = options;
+  const { video, host, tracks, live = false } = options;
   const opts = useRef(options);
   opts.current = options;
   const [paused, setPaused] = useState(true);
   const [current, setCurrent] = useState(0);
   const [duration, setDuration] = useState(0);
-  const [buffered, setBuffered] = useState<{ start: number; end: number }[]>([]);
+  const [buffered, setBuffered] = useState<{ start: number; end: number }[]>(
+    [],
+  );
   const [volume, setVolumeState] = useState(
     () => readStored(AUDIO_KEY, { volume: 1, muted: false }).volume,
   );
@@ -69,10 +81,15 @@ export function usePlayer(options: PlayerOptions) {
   const [showRemaining, setShowRemaining] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [videoSize, setVideoSize] = useState({ width: 0, height: 0 });
+  const [pip, setPip] = useState(false);
   const hideTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const osdTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const clickTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const audioGraph = useRef<{ context: AudioContext; compressor: DynamicsCompressorNode; source: MediaElementAudioSourceNode } | null>(null);
+  const audioGraph = useRef<{
+    context: AudioContext;
+    compressor: DynamicsCompressorNode;
+    source: MediaElementAudioSourceNode;
+  } | null>(null);
 
   const flash = useCallback((text: string) => {
     setOsd(text);
@@ -150,7 +167,8 @@ export function usePlayer(options: PlayerOptions) {
       ["durationchange", syncTimeline],
       ["progress", syncTimeline],
     ];
-    for (const [name, handler] of events) element.addEventListener(name, handler);
+    for (const [name, handler] of events)
+      element.addEventListener(name, handler);
     setPaused(element.paused);
     return () => {
       for (const [name, handler] of events)
@@ -161,8 +179,25 @@ export function usePlayer(options: PlayerOptions) {
   }, [video, syncTimeline]);
 
   useEffect(() => {
+    const element = video.current;
+    if (!element) return;
+    const update = () => setPip(document.pictureInPictureElement === element);
+    element.addEventListener("enterpictureinpicture", update);
+    element.addEventListener("leavepictureinpicture", update);
+    return () => {
+      element.removeEventListener("enterpictureinpicture", update);
+      element.removeEventListener("leavepictureinpicture", update);
+      if (document.pictureInPictureElement === element)
+        void document.exitPictureInPicture().catch(() => {});
+    };
+  }, [video]);
+
+  useEffect(() => {
     const update = () =>
-      setFullscreen(!!document.fullscreenElement && document.fullscreenElement === host.current);
+      setFullscreen(
+        !!document.fullscreenElement &&
+          document.fullscreenElement === host.current,
+      );
     document.addEventListener("fullscreenchange", update);
     return () => document.removeEventListener("fullscreenchange", update);
   }, [host]);
@@ -183,8 +218,9 @@ export function usePlayer(options: PlayerOptions) {
   const seekTo = useCallback(
     (time: number) => {
       const element = video.current;
-      if (!element || !duration) return;
-      const target = Math.max(0, Math.min(duration, time));
+      const length = opts.current.timeline?.duration ?? duration;
+      if (!element || !length) return;
+      const target = Math.max(0, Math.min(length, time));
       if (opts.current.seekTo) opts.current.seekTo(target);
       else element.currentTime = target;
       setCurrent(target);
@@ -194,8 +230,9 @@ export function usePlayer(options: PlayerOptions) {
   const seekBy = useCallback(
     (delta: number) => {
       const element = video.current;
-      if (!element || live || !duration) return;
-      seekTo(element.currentTime + delta);
+      if (!element || live || !(opts.current.timeline?.duration ?? duration))
+        return;
+      seekTo((opts.current.timeline?.current ?? element.currentTime) + delta);
       flash(`${delta > 0 ? "+" : "−"}${Math.abs(delta)} s`);
     },
     [video, live, duration, seekTo, flash],
@@ -213,12 +250,20 @@ export function usePlayer(options: PlayerOptions) {
     const element = video.current;
     if (!element) return;
     element.muted = !element.muted;
-    flash(element.muted ? "Sem som" : `Volume ${Math.round(element.volume * 100)} %`);
+    flash(
+      element.muted
+        ? "Sem som"
+        : `Volume ${Math.round(element.volume * 100)} %`,
+    );
   }, [video, flash]);
   const setSpeed = useCallback(
     (value: number) => {
       if (video.current) video.current.playbackRate = value;
-      flash(value === 1 ? "Velocidade normal" : `Velocidade ${String(value).replace(".", ",")}×`);
+      flash(
+        value === 1
+          ? "Velocidade normal"
+          : `Velocidade ${String(value).replace(".", ",")}×`,
+      );
     },
     [video, flash],
   );
@@ -231,11 +276,14 @@ export function usePlayer(options: PlayerOptions) {
     [aspect, flash],
   );
   const toggleFullscreen = useCallback(() => {
-    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+    if (document.fullscreenElement)
+      void document.exitFullscreen().catch(() => {});
     else
       void host.current
         ?.requestFullscreen?.()
-        .catch(() => flash("O ecrã inteiro não está disponível neste browser."));
+        .catch(() =>
+          flash("O ecrã inteiro não está disponível neste browser."),
+        );
   }, [host, flash]);
   const togglePip = useCallback(async () => {
     const element = video.current;
@@ -354,7 +402,10 @@ export function usePlayer(options: PlayerOptions) {
   );
   const closeMenu = useCallback(() => {
     setMenu((old) =>
-      old === "speed" || old === "aspect" || old === "quality" || old === "sleep"
+      old === "speed" ||
+      old === "aspect" ||
+      old === "quality" ||
+      old === "sleep"
         ? "settings"
         : null,
     );
@@ -399,7 +450,12 @@ export function usePlayer(options: PlayerOptions) {
     const keys = (event: KeyboardEvent) => {
       const o = opts.current;
       if (o.keysEnabled && !o.keysEnabled()) return;
-      if (event.metaKey || event.ctrlKey || event.altKey || editable(event.target))
+      if (
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey ||
+        editable(event.target)
+      )
         return;
       const key = event.key;
       const lower = key.toLowerCase();
@@ -435,15 +491,27 @@ export function usePlayer(options: PlayerOptions) {
       if (lower === "i") return openMenu("info");
       if (menu && key !== " ") return;
       const onButton =
-        event.target instanceof HTMLElement && !!event.target.closest("button,a");
+        event.target instanceof HTMLElement &&
+        !!event.target.closest("button,a");
       const handled = () => event.preventDefault();
-      if ((key === " " && !onButton) || lower === "k" || key === "MediaPlayPause") {
+      if (
+        (key === " " && !onButton) ||
+        lower === "k" ||
+        key === "MediaPlayPause"
+      ) {
         handled();
         if (!o.live) toggle();
         return;
       }
       if (o.live && /^[0-9]$/.test(key) && o.onDigits) return o.onDigits(key);
-      if (key === "ArrowUp" || key === "ArrowDown" || key === "PageUp" || key === "PageDown" || key === "ChannelUp" || key === "ChannelDown") {
+      if (
+        key === "ArrowUp" ||
+        key === "ArrowDown" ||
+        key === "PageUp" ||
+        key === "PageDown" ||
+        key === "ChannelUp" ||
+        key === "ChannelDown"
+      ) {
         handled();
         const up = key === "ArrowUp" || key === "PageUp" || key === "ChannelUp";
         if (o.live && o.onChannel) o.onChannel(up ? -1 : 1);
@@ -453,9 +521,18 @@ export function usePlayer(options: PlayerOptions) {
         }
         return;
       }
-      if (!o.live && (key === "ArrowLeft" || key === "ArrowRight" || lower === "j" || lower === "l")) {
+      if (
+        !o.live &&
+        (key === "ArrowLeft" ||
+          key === "ArrowRight" ||
+          lower === "j" ||
+          lower === "l")
+      ) {
         handled();
-        seekBy((key === "ArrowLeft" || lower === "j" ? -1 : 1) * o.settings.seekSeconds);
+        seekBy(
+          (key === "ArrowLeft" || lower === "j" ? -1 : 1) *
+            o.settings.seekSeconds,
+        );
         return;
       }
       if (key === "Enter" && o.live && o.onChannels && !onButton) {
@@ -463,13 +540,16 @@ export function usePlayer(options: PlayerOptions) {
         return o.onChannels();
       }
       if (key === "MediaTrackNext" || key === "MediaTrackPrevious") {
-        if (o.live && o.onChannel) o.onChannel(key === "MediaTrackNext" ? 1 : -1);
+        if (o.live && o.onChannel)
+          o.onChannel(key === "MediaTrackNext" ? 1 : -1);
         else if (key === "MediaTrackNext") o.onNext?.();
         return;
       }
       if (lower === "c") {
         if (tracks.toggleSubs())
-          flash(tracks.activeSub >= 0 ? "Legendas desligadas" : "Legendas ligadas");
+          flash(
+            tracks.activeSub >= 0 ? "Legendas desligadas" : "Legendas ligadas",
+          );
         else flash("Sem legendas neste vídeo");
         return;
       }
@@ -480,7 +560,9 @@ export function usePlayer(options: PlayerOptions) {
         return;
       }
       if ((key === "<" || key === ">") && !o.live) {
-        setSpeed(stepSpeed(video.current?.playbackRate ?? 1, key === ">" ? 1 : -1));
+        setSpeed(
+          stepSpeed(video.current?.playbackRate ?? 1, key === ">" ? 1 : -1),
+        );
         return;
       }
       if (lower === "n" && !o.live) return o.onNext?.();
@@ -494,24 +576,59 @@ export function usePlayer(options: PlayerOptions) {
     };
     document.addEventListener("keydown", keys, true);
     return () => document.removeEventListener("keydown", keys, true);
-  }, [menu, closeMenu, openMenu, wake, toggle, seekBy, setVolume, setSpeed, toggleFullscreen, toggleMute, cycleAspect, tracks, flash, video]);
+  }, [
+    menu,
+    closeMenu,
+    openMenu,
+    wake,
+    toggle,
+    seekBy,
+    setVolume,
+    setSpeed,
+    toggleFullscreen,
+    toggleMute,
+    cycleAspect,
+    tracks,
+    flash,
+    video,
+  ]);
 
+  const {
+    title: mediaTitle,
+    artist: mediaArtist,
+    artwork: mediaArtwork,
+  } = options.media ?? {};
   useEffect(() => {
     const session = navigator.mediaSession;
-    const meta = options.media;
-    if (!session || !meta) return;
+    if (!session || !mediaTitle) return;
     session.metadata = new MediaMetadata({
-      title: meta.title,
-      artist: meta.artist ?? "Zeus",
-      artwork: meta.artwork ? [{ src: meta.artwork }] : [],
+      title: mediaTitle,
+      artist: mediaArtist ?? "Zeus",
+      artwork: mediaArtwork ? [{ src: mediaArtwork }] : [],
     });
     const handlers: [MediaSessionAction, MediaSessionActionHandler | null][] = [
       ["play", () => play()],
       ["pause", () => video.current?.pause()],
-      ["seekbackward", live ? null : () => seekBy(-opts.current.settings.seekSeconds)],
-      ["seekforward", live ? null : () => seekBy(opts.current.settings.seekSeconds)],
-      ["previoustrack", live ? () => opts.current.onChannel?.(-1) : () => seekTo(0)],
-      ["nexttrack", live ? () => opts.current.onChannel?.(1) : opts.current.onNext ? () => opts.current.onNext?.() : null],
+      [
+        "seekbackward",
+        live ? null : () => seekBy(-opts.current.settings.seekSeconds),
+      ],
+      [
+        "seekforward",
+        live ? null : () => seekBy(opts.current.settings.seekSeconds),
+      ],
+      [
+        "previoustrack",
+        live ? () => opts.current.onChannel?.(-1) : () => seekTo(0),
+      ],
+      [
+        "nexttrack",
+        live
+          ? () => opts.current.onChannel?.(1)
+          : opts.current.onNext
+            ? () => opts.current.onNext?.()
+            : null,
+      ],
     ];
     for (const [action, handler] of handlers) {
       try {
@@ -530,12 +647,25 @@ export function usePlayer(options: PlayerOptions) {
         }
       }
     };
-  }, [options.media?.title, options.media?.artist, options.media?.artwork, live, play, seekBy, seekTo, video]);
+  }, [
+    mediaTitle,
+    mediaArtist,
+    mediaArtwork,
+    live,
+    play,
+    seekBy,
+    seekTo,
+    video,
+  ]);
   useEffect(() => {
     const session = navigator.mediaSession;
     if (!session || live || !duration) return;
     try {
-      session.setPositionState({ duration, position: Math.min(current, duration), playbackRate: speed });
+      session.setPositionState({
+        duration,
+        position: Math.min(current, duration),
+        playbackRate: speed,
+      });
     } catch {
       // Ignore invalid states during source changes.
     }
@@ -543,15 +673,16 @@ export function usePlayer(options: PlayerOptions) {
 
   return {
     paused,
-    current,
-    duration,
-    buffered,
+    current: options.timeline?.current ?? current,
+    duration: options.timeline?.duration ?? duration,
+    buffered: options.timeline ? [] : buffered,
+    pip,
     volume,
     muted,
     speed,
     aspect,
     menu,
-    visible: visible || paused || !!menu || hovering,
+    visible: visible || (paused && !live) || !!menu || hovering,
     osd,
     sleep,
     night,
@@ -561,6 +692,11 @@ export function usePlayer(options: PlayerOptions) {
     live,
     flash,
     wake,
+    hide: () => {
+      clearTimeout(hideTimer.current);
+      setHovering(false);
+      setVisible(false);
+    },
     setHovering,
     play,
     toggle,

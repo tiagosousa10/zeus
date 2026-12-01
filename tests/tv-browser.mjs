@@ -331,12 +331,7 @@ try {
     );
     await settleTV(page);
     const viewport = page.viewportSize();
-    for (const selector of [
-      ".tv-modal-full-viewport",
-      ".tv-player-modal",
-      ".tv-player",
-      ".tv-player video",
-    ])
+    for (const selector of [".tv-player", ".tv-player video"])
       assert.deepEqual(
         await page.locator(selector).boundingBox(),
         { x: 0, y: 0, ...viewport },
@@ -361,7 +356,7 @@ try {
     );
     await page.screenshot({ path: `${directory}/player-${width}.png` });
     assert.equal(
-      await page.locator(".tv-live-dot").count(),
+      await page.locator(".zp-badge--live").count(),
       1,
       "live indicator",
     );
@@ -754,8 +749,8 @@ try {
     )
       await page.getByRole("button", { name: "Controlos do leitor" }).click();
     await page
-      .locator(".tv-programme-capsule")
-      .getByText("Guia exclusivo do canal", { exact: true })
+      .locator(".zp-title")
+      .getByText(/Guia exclusivo do canal/)
       .waitFor();
     const playerButton = page.getByRole("button", {
       name: "Guia do canal",
@@ -768,10 +763,10 @@ try {
       .waitFor();
     // A button in search must not cause the underlying player to change channels.
     await page.getByRole("dialog").last().getByRole("button").first().focus();
-    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowDown");
     assert.equal(await page.evaluate(() => window.__tvFixture.target.id), "0");
     await page.keyboard.press("Escape");
-    assert.equal(await page.getByRole("dialog").count(), 1);
+    assert.equal(await page.getByRole("dialog").count(), 0);
     assert.ok(await playerButton.evaluate((e) => e === document.activeElement));
     assert.equal(
       await page.evaluate(() => document.body.style.overflow),
@@ -790,9 +785,10 @@ try {
       .getByText("Programa curto do fornecedor")
       .waitFor();
     await page.keyboard.press("Escape");
-    assert.equal(await page.getByRole("dialog").count(), 1);
-    await page.keyboard.press("Escape");
     assert.equal(await page.getByRole("dialog").count(), 0);
+    // Escape on the player moves it to the mini player and releases the page.
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".zp--mini")).toBeVisible();
     assert.equal(
       await page.evaluate(() => document.body.style.overflow),
       "auto",
@@ -837,8 +833,8 @@ try {
   await cancelledGuide;
   guideGate.release();
   await page
-    .locator(".tv-programme-capsule")
-    .getByText("Sem guia", { exact: true })
+    .locator(".zp-title")
+    .getByText(/Sem guia/)
     .waitFor();
   await page
     .getByRole("button", { name: "Guia do canal", exact: true })
@@ -1061,9 +1057,7 @@ try {
     }),
   );
   await page.waitForFunction(() =>
-    document
-      .querySelector(".tv-programme-capsule")
-      ?.textContent.includes("Demorado"),
+    document.querySelector(".zp-title")?.textContent.includes("Demorado"),
   );
   await page.waitForTimeout(100);
   await page.evaluate(() =>
@@ -1108,7 +1102,7 @@ try {
       () => document.querySelector("video")?.currentTime > 0.3,
     );
     assert.equal(
-      await page.locator(".tv-live-dot").count(),
+      await page.locator(".zp-badge--live").count(),
       0,
       "red only live",
     );
@@ -1120,33 +1114,34 @@ try {
         "HLS uses MSE despite native maybe support",
       );
     if (mode === "mp4") {
-      await page.getByRole("button", { name: "Pausa", exact: true }).click();
+      await page.getByRole("button", { name: "Pausar", exact: true }).click();
       assert.equal(await page.locator("video").evaluate((v) => v.paused), true);
       await page.locator("video").focus();
       await page.keyboard.press("Space");
       await expect
         .poll(() => page.locator("video").evaluate((v) => v.paused))
         .toBe(false);
-      await page.getByRole("button", { name: "Pausa", exact: true }).click();
+      await page.getByRole("button", { name: "Pausar", exact: true }).click();
       await page
-        .getByRole("slider", { name: "Posição", exact: true })
+        .getByRole("slider", { name: "Posição no vídeo", exact: true })
         .fill("4");
       await expect
         .poll(() =>
           page.locator("video").evaluate((v) => Math.round(v.currentTime)),
         )
         .toBe(4);
-      await page.getByRole("button", { name: "Opções", exact: true }).click();
       await page
-        .getByRole("combobox", { name: "Velocidade", exact: true })
-        .selectOption("1.5");
+        .getByRole("button", { name: "Definições do leitor", exact: true })
+        .click();
+      await page.getByRole("button", { name: /^Velocidade/ }).click();
+      await page.getByRole("button", { name: "1,5×", exact: true }).click();
       assert.equal(
         await page.locator("video").evaluate((v) => v.playbackRate),
         1.5,
       );
       await page.keyboard.press("Escape");
       await expect(
-        page.getByRole("button", { name: "Opções", exact: true }),
+        page.getByRole("button", { name: "Definições do leitor", exact: true }),
       ).toBeFocused();
       await expect(page.locator(".tv-player")).toBeVisible();
     }
@@ -1184,14 +1179,14 @@ try {
     ).toHaveCount(0);
     await expect(page.getByRole("slider", { name: "Posição" })).toHaveCount(0);
     const starts = fixture.starts.length;
-    await page.getByRole("button", { name: "Opções", exact: true }).click();
-    await expect(
-      page.getByRole("button", { name: "Fechar opções" }),
-    ).toBeFocused();
+    await page
+      .getByRole("button", { name: "Definições do leitor", exact: true })
+      .click();
+    await expect(page.getByRole("button", { name: /^Aspecto/ })).toBeFocused();
     await page.locator("video").focus();
-    await page.waitForTimeout(3200);
+    await page.waitForTimeout(3700);
     await expect(
-      page.getByRole("region", { name: "Opções de reprodução" }),
+      page.getByRole("region", { name: "Definições", exact: true }),
     ).toBeVisible();
     await page.evaluate(() =>
       window.__tvFixture.updatePrefs((p) => ({
@@ -1202,23 +1197,21 @@ try {
     await page.screenshot({ path: `${directory}/player-options-${width}.png` });
     await page.keyboard.press("Escape");
     await expect(
-      page.getByRole("button", { name: "Opções", exact: true }),
+      page.getByRole("button", { name: "Definições do leitor", exact: true }),
     ).toBeFocused();
-    await page.waitForTimeout(3200);
+    await page.waitForTimeout(3700);
     await expect(
-      page.getByRole("button", { name: "Opções", exact: true }),
+      page.getByRole("button", { name: "Definições do leitor", exact: true }),
     ).toBeVisible();
     await page.locator("video").evaluate((v) => {
       const t = v.addTextTrack("subtitles", "Português", "pt");
       t.addCue(new VTTCue(0, 12, "Legenda local"));
     });
-    await page.getByRole("button", { name: "Legendas / Áudio" }).click();
+    await page.getByRole("button", { name: "Legendas", exact: true }).click();
     await expect(
-      page.getByRole("button", { name: "Fechar legendas e áudio" }),
+      page.getByRole("button", { name: "Desligadas", exact: true }),
     ).toBeFocused();
-    await page
-      .getByRole("combobox", { name: "Faixa de legendas" })
-      .selectOption("0");
+    await page.getByRole("button", { name: "Português", exact: true }).click();
     assert.equal(
       await page.locator("video").evaluate((v) => v.textTracks[0].mode),
       "showing",
@@ -1229,22 +1222,24 @@ try {
     );
     await page.keyboard.press("Escape");
     await expect(
-      page.getByRole("button", { name: "Legendas / Áudio" }),
+      page.getByRole("button", { name: "Legendas", exact: true }),
     ).toBeFocused();
     await page.getByRole("button", { name: "Ecrã inteiro" }).click();
     await expect
       .poll(() =>
         page.evaluate(
-          () => !!document.fullscreenElement?.querySelector(".tv-player"),
+          () => !!document.fullscreenElement?.matches(".tv-player"),
         ),
       )
       .toBe(true);
-    await page.getByRole("button", { name: "Opções", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Definições do leitor", exact: true })
+      .click();
     await expect
       .poll(() =>
         page.evaluate(() =>
           document.fullscreenElement.contains(
-            document.querySelector(".tv-player-panel"),
+            document.querySelector(".zp-menu"),
           ),
         ),
       )
@@ -1271,13 +1266,13 @@ try {
     );
     await page.evaluate(() => document.activeElement.blur());
     await page.mouse.move(0, 0);
-    await page.waitForTimeout(3200);
+    await page.waitForTimeout(3700);
     await expect(
-      page.getByRole("button", { name: "Opções", exact: true }),
+      page.getByRole("button", { name: "Definições do leitor", exact: true }),
     ).toBeHidden();
     await page.mouse.move(width / 2, 400);
     await expect(
-      page.getByRole("button", { name: "Opções", exact: true }),
+      page.getByRole("button", { name: "Definições do leitor", exact: true }),
     ).toBeVisible();
     await page.getByRole("button", { name: "Fechar", exact: true }).click();
   }
