@@ -104,3 +104,24 @@ export const verifiedSession = sqliteTable("verified_session", {
     .primaryKey()
     .references(() => session.id, { onDelete: "cascade" }),
 });
+
+export const recording = sqliteTable("recording", {
+  id: text("id").primaryKey(),
+  userId: text("user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  listId: text("list_id").notNull(),
+  channelId: text("channel_id").notNull(),
+  channelName: text("channel_name").notNull(),
+  logo: text("logo"),
+  title: text("title").notNull(),
+  startAt: time("start_at").notNull(),
+  endAt: time("end_at").notNull(),
+  /** scheduled → recording → completed | failed */
+  status: text("status").notNull(),
+  sizeBytes: integer("size_bytes").notNull().default(0),
+  error: text("error"),
+  createdAt: time("created_at")
+    .notNull()
+    .default(sql`(unixepoch() * 1000)`),
+});

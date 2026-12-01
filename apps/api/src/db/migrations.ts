@@ -17,6 +17,11 @@ CREATE TABLE invite (id TEXT PRIMARY KEY NOT NULL, email TEXT NOT NULL, token_ha
 CREATE TABLE addon (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', manifest_url TEXT NOT NULL UNIQUE, status TEXT NOT NULL DEFAULT 'pending', config_fields TEXT NOT NULL DEFAULT '[]', configuration_required INTEGER NOT NULL DEFAULT 0, configurable INTEGER NOT NULL DEFAULT 0, resources TEXT NOT NULL DEFAULT '["stream"]');
 CREATE TABLE verified_session (session_id TEXT PRIMARY KEY NOT NULL REFERENCES session(id) ON DELETE CASCADE);
 `,
+  String.raw`
+CREATE TABLE recording (id TEXT PRIMARY KEY NOT NULL, user_id TEXT NOT NULL REFERENCES "user"(id) ON DELETE CASCADE, list_id TEXT NOT NULL, channel_id TEXT NOT NULL, channel_name TEXT NOT NULL, logo TEXT, title TEXT NOT NULL, start_at INTEGER NOT NULL, end_at INTEGER NOT NULL, status TEXT NOT NULL, size_bytes INTEGER NOT NULL DEFAULT 0, error TEXT, created_at INTEGER NOT NULL DEFAULT (unixepoch() * 1000));
+CREATE INDEX recording_user_idx ON recording(user_id);
+CREATE INDEX recording_status_idx ON recording(status, start_at);
+`,
 ];
 
 export function migrateDatabase(connection: DatabaseSync) {
