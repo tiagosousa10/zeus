@@ -4,6 +4,7 @@ import { NOT_AVAILABLE } from "../models/errors.js";
 import { DomainError } from "../../../lib/domain-error.js";
 import {
   categoryPage,
+  hiddenItemsView,
   publicItem,
   publicSeriesDetail,
   searchIndex,
@@ -59,6 +60,7 @@ export const listCategory = async (
       q: query.q,
       tag: query.tag,
       favorites: query.favorites === "1",
+      sort: query.sort,
     },
   );
   return page ? page : unavailable({ error: NOT_AVAILABLE });
@@ -85,4 +87,17 @@ export const detailFor = async (
       ? publicItem(detail)
       : publicSeriesDetail(detail as TVSeriesDetail)
     : unavailable({ error: NOT_AVAILABLE });
+};
+export const listHiddenItems = async (
+  memberId: string,
+  listId: string,
+  section: import("../../../../../../packages/contracts/iptv.js").Section,
+) => {
+  const found = await findList(memberId, listId);
+  if (!found) return unavailable({ error: "Lista IPTV não encontrada." });
+  return hiddenItemsView(
+    await getCatalog(memberId, found.list),
+    found.prefs,
+    section,
+  );
 };

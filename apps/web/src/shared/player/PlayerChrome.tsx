@@ -50,6 +50,8 @@ export interface ChromeProps {
   /** Shrinks the player into a corner card while the module stays usable. */
   mini?: {
     corner: Corner;
+    /** Sits inside a page slot (preview) instead of floating in a corner. */
+    inline?: boolean;
     onCorner: (corner: Corner) => void;
     onExpand: () => void;
     onClose: () => void;
@@ -88,7 +90,7 @@ export function PlayerChrome(props: ChromeProps) {
   return (
     <div
       ref={host}
-      className={`zp ${tv ? "zp--tv" : ""} ${visible ? "" : "is-idle"} ${mini ? "zp--mini" : ""} ${props.className ?? ""}`}
+      className={`zp ${tv ? "zp--tv" : ""} ${visible ? "" : "is-idle"} ${mini ? "zp--mini" : ""} ${mini?.inline ? "zp--inline" : ""} ${props.className ?? ""}`}
       data-corner={mini?.corner}
       style={
         {
@@ -102,12 +104,16 @@ export function PlayerChrome(props: ChromeProps) {
       }
       onPointerDown={(event) => {
         if (!mini || (event.target as HTMLElement).closest("button")) return;
+        if (mini.inline) {
+          drag.current = { x: event.clientX, y: event.clientY, moved: false };
+          return;
+        }
         event.currentTarget.setPointerCapture(event.pointerId);
         drag.current = { x: event.clientX, y: event.clientY, moved: false };
       }}
       onPointerMoveCapture={(event) => {
         const start = drag.current;
-        if (!mini || !start) return;
+        if (!mini || mini.inline || !start) return;
         const x = event.clientX - start.x,
           y = event.clientY - start.y;
         if (Math.abs(x) + Math.abs(y) > 4) start.moved = true;

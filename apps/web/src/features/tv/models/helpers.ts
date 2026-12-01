@@ -59,7 +59,7 @@ export function preferenceChanges(before: TVListPrefs, after: TVListPrefs) {
   const changed = (keys: (keyof TVListPrefs)[]) =>
     keys.some((k) => JSON.stringify(before[k]) !== JSON.stringify(after[k]));
   return {
-    visibility: changed(["hidden", "shownAdult"]),
+    visibility: changed(["hidden", "shownAdult", "hiddenItems"]),
     folders: changed(["pinned", "order"]),
     favorites: changed(["favorites"]),
   };
@@ -103,6 +103,39 @@ export function toggleVisibility(
       [section]: hidden
         ? [...new Set([...p.shownAdult[section], id])]
         : p.shownAdult[section].filter((x) => x !== id),
+    },
+  };
+}
+
+export function toggleHiddenItem(
+  p: TVListPrefs,
+  section: Section,
+  id: string,
+): TVListPrefs {
+  const hidden = p.hiddenItems[section];
+  return {
+    ...p,
+    hiddenItems: {
+      ...p.hiddenItems,
+      [section]: hidden.includes(id)
+        ? hidden.filter((x) => x !== id)
+        : [...hidden, id],
+    },
+  };
+}
+export function toggleFavorite(
+  p: TVListPrefs,
+  section: Section,
+  id: string,
+): TVListPrefs {
+  const favorites = p.favorites[section];
+  return {
+    ...p,
+    favorites: {
+      ...p.favorites,
+      [section]: favorites.includes(id)
+        ? favorites.filter((x) => x !== id)
+        : [...favorites, id],
     },
   };
 }

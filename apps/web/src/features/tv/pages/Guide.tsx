@@ -8,7 +8,9 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { tvAPI } from "../services/data";
 import { useTV } from "../hooks/state";
-import { EmptyState, Modal, Skeleton } from "../components/ui";
+import { EmptyState, Skeleton } from "../components/ui";
+import { toggleFavorite } from "../models/helpers";
+import { isVirtualFolder } from "../models/folders";
 import type { Programme } from "../models/types";
 import {
   civilDate,
@@ -27,11 +29,17 @@ const time = (n: number) =>
 export default function Guide() {
   const tv = useTV(),
     [day, setDay] = useState(dayKey(Date.now())),
-    [category, setCategory] = useState(tv.categoryId ?? ""),
+    // Favourites and Recent are not guide folders; "Só favoritos" covers the first.
+    [category, setCategory] = useState(
+      isVirtualFolder(tv.categoryId) ? "" : (tv.categoryId ?? ""),
+    ),
     [favorites, setFavorites] = useState(false),
     [page, setPage] = useState(0),
     [clock, setClock] = useState(Date.now()),
-    [info, setInfo] = useState<Programme | null>(null),
+    [selected, setSelected] = useState<{
+      channel: Grid["channels"][number];
+      programme: Programme;
+    } | null>(null),
     scroll = useRef<HTMLDivElement>(null);
   const { from, to } = localDayBounds(day);
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -153,21 +161,27 @@ export default function Guide() {
   };
   const today = dayKey(clock);
   const yesterday = shiftLocalDay(today, -1);
-  const dates = [
-    yesterday,
-    today,
-    ...(q.data?.availableDays ?? []).filter((d) => d > today),
-  ].slice(0, 9);
-  const play = (c: Grid["channels"][number], p: Programme) => {
-    if (p.start <= clock && p.stop > clock)
-      tv.play({
-        section: "live",
-        id: c.id,
-        title: c.name,
-        categoryId: c.categoryId,
-      });
-    else setInfo(p);
+  const tomorrow = shiftLocalDay(today, 1);
+  // Three days back serve catch-up; six ahead cover what providers publish.
+  const dates = Array.from({ length: 10 }, (_, i) =>
+    shiftLocalDay(today, i - 3),
+  );
+  const target = (c: Grid["channels"][number]) => ({
+    section: "live" as const,
+    id: c.id,
+    title: c.name,
+    categoryId: c.categoryId,
+  });
+  const onAir = (p: Programme) => p.start <= clock && p.stop > clock;
+  // First click selects a programme; a second one on the same on-air programme plays it.
+  const choose = (c: Grid["channels"][number], p: Programme) => {
+    const same =
+      selected?.channel.id === c.id && selected.programme.start === p.start;
+    if (same && onAir(p)) tv.play(target(c));
+    else setSelected({ channel: c, programme: p });
   };
+  const scrollBy = (hoursDelta: number) =>
+    scroll.current?.scrollBy({ left: hoursDelta * 240, behavior: "smooth" });
   return (
     <section className="tv-guide">
       <h1>Guia</h1>
@@ -186,11 +200,9 @@ export default function Guide() {
                 ? "Hoje"
                 : d === yesterday
                   ? "Ontem"
-                  : civilDate(d).toLocaleDateString("pt-PT", {
-                      weekday: "short",
-                      day: "numeric",
-                      month: "short",
-                    })}
+                  : d === tomorrow
+                    ? "Amanhã"
+                    : shortDay(d)}
             </button>
           ))}
         </div>
@@ -221,9 +233,16 @@ export default function Guide() {
           >
             ★ Só favoritos
           </button>
-          <button onClick={goNow}>Agora</button>
         </div>
       </div>
+      {selected && (
+        <GuideInfo
+          channel={selected.channel}
+          programme={selected.programme}
+          onAir={onAir(selected.programme)}
+          onClose={() => setSelected(null)}
+        />
+      )}
       {q.isPending ? (
         <Skeleton />
       ) : q.error ? (
@@ -239,11 +258,35 @@ export default function Guide() {
         </EmptyState>
       ) : (
         <>
-          <p className="tv-guide-date">
-            Programação de {new Date(from).toLocaleDateString("pt-PT")} · Hora
-            local
-          </p>
-          <div className="tv-guide-scroll" ref={scroll}>
+          <div className="tv-guide-nav">
+            <p className="tv-guide-date">
+              Programação de {new Date(from).toLocaleDateString("pt-PT")} · Hora
+              local
+            </p>
+            <div className="tv-toolbar">
+              <button aria-label="Recuar uma hora" onClick={() => scrollBy(-1)}>
+                ‹ 1 h
+              </button>
+              <button onClick={goNow}>Agora</button>
+              <button aria-label="Avançar uma hora" onClick={() => scrollBy(1)}>
+                1 h ›
+              </button>
+            </div>
+          </div>
+          <div
+            className="tv-guide-scroll"
+            ref={scroll}
+            onKeyDown={(e) => {
+              if (e.key !== "PageUp" && e.key !== "PageDown") return;
+              e.preventDefault();
+              const width = scroll.current?.clientWidth ?? 0;
+              scroll.current?.scrollBy({
+                left:
+                  (e.key === "PageDown" ? 1 : -1) * Math.max(240, width - 200),
+                behavior: "smooth",
+              });
+            }}
+          >
             <div
               className="tv-guide-grid"
               style={
@@ -281,20 +324,37 @@ export default function Guide() {
                     className="tv-guide-timeline"
                     style={{ width: hours * 240 }}
                   >
+                    {gaps(c.programmes, from, to).map((gap) => (
+                      <span
+                        key={`gap:${gap.start}`}
+                        className="tv-guide-gap"
+                        style={{
+                          left: `${((gap.start - from) / (to - from)) * 100}%`,
+                          width: `${((gap.stop - gap.start) / (to - from)) * 100}%`,
+                        }}
+                      >
+                        Sem informação
+                      </span>
+                    ))}
                     {c.programmes.map((p, i) => (
                       <button
                         key={`${p.start}:${i}`}
                         data-start={p.start}
                         data-stop={p.stop}
                         onKeyDown={moveProgramme}
+                        aria-pressed={
+                          selected?.channel.id === c.id &&
+                          selected.programme.start === p.start
+                        }
                         className={
-                          p.start <= clock && p.stop > clock ? "is-now" : ""
+                          (p.start <= clock && p.stop > clock ? "is-now" : "") +
+                          (p.stop <= clock ? " is-past" : "")
                         }
                         style={{
                           left: `${(Math.max(0, p.start - from) / (to - from)) * 100}%`,
                           width: `${((Math.min(to, p.stop) - Math.max(from, p.start)) / (to - from)) * 100}%`,
                         }}
-                        onClick={() => play(c, p)}
+                        onClick={() => choose(c, p)}
                       >
                         <small>
                           {time(p.start)} – {time(p.stop)}
@@ -329,7 +389,7 @@ export default function Guide() {
                           data-start={p.start}
                           data-stop={p.stop}
                           onKeyDown={moveProgramme}
-                          onClick={() => play(c, p)}
+                          onClick={() => choose(c, p)}
                         >
                           <small>
                             {time(p.start)} – {time(p.stop)}
@@ -359,18 +419,97 @@ export default function Guide() {
           </div>
         </>
       )}
-      {info && (
-        <Modal title={info.title} onClose={() => setInfo(null)}>
-          <p>
-            {new Date(info.start).toLocaleDateString("pt-PT")} ·{" "}
-            {time(info.start)} – {time(info.stop)}
-          </p>
-          <p>
-            {info.description ||
-              "O fornecedor não disponibilizou uma descrição."}
-          </p>
-        </Modal>
-      )}
     </section>
   );
+}
+
+/** Periods of the visible day with no programme, at least 30 minutes long. */
+function gaps(programmes: Programme[], from: number, to: number) {
+  const out: { start: number; stop: number }[] = [];
+  let cursor = from;
+  for (const p of [...programmes].sort((a, b) => a.start - b.start)) {
+    if (p.start - cursor >= 1800000) out.push({ start: cursor, stop: p.start });
+    cursor = Math.max(cursor, p.stop);
+  }
+  if (to - cursor >= 1800000) out.push({ start: cursor, stop: to });
+  return out;
+}
+
+function GuideInfo({
+  channel,
+  programme,
+  onAir,
+  onClose,
+}: {
+  channel: Grid["channels"][number];
+  programme: Programme;
+  onAir: boolean;
+  onClose: () => void;
+}) {
+  const tv = useTV();
+  const target = {
+    section: "live" as const,
+    id: channel.id,
+    title: channel.name,
+    categoryId: channel.categoryId,
+  };
+  const previewing = tv.target?.id === channel.id && tv.target.inline;
+  const favorite = tv.prefs.favorites.live.includes(channel.id);
+  const left = Math.max(0, Math.round((programme.stop - Date.now()) / 60000));
+  return (
+    <section className="tv-guide-info" aria-label="Programa seleccionado">
+      <div className="tv-preview-screen">
+        <div className="tv-preview-slot" ref={tv.setPreviewSlot} />
+        {!previewing && (
+          <div className="tv-preview-start" aria-hidden="true">
+            {channel.logo ? <img src={channel.logo} alt="" /> : channel.name}
+          </div>
+        )}
+      </div>
+      <div className="tv-guide-info-copy">
+        <p className="tv-guide-info-meta">
+          {onAir && <span className="tv-preview-now">Agora</span>}{" "}
+          {channel.name} · {time(programme.start)}–{time(programme.stop)}
+          {onAir && ` · ${left} min restantes`}
+        </p>
+        <h2>{programme.title}</h2>
+        <p>
+          {programme.description ||
+            "O fornecedor não disponibilizou uma descrição."}
+        </p>
+        <div className="tv-toolbar">
+          {onAir && (
+            <button
+              className="tv-primary"
+              onClick={() =>
+                previewing ? tv.play(target) : tv.preview(target)
+              }
+            >
+              {previewing ? "▶ Ecrã inteiro" : "▶ Ver agora"}
+            </button>
+          )}
+          <button
+            aria-pressed={favorite}
+            onClick={() =>
+              void tv
+                .updatePrefs((p) => toggleFavorite(p, "live", channel.id))
+                .catch(() => {})
+            }
+          >
+            {favorite ? "★ Favorito" : "☆ Favorito"}
+          </button>
+          <button onClick={onClose}>Fechar</button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** "Sáb 28": compact chips for the ten-day strip. */
+function shortDay(day: string) {
+  const date = civilDate(day);
+  const weekday = date
+    .toLocaleDateString("pt-PT", { weekday: "short" })
+    .replace(".", "");
+  return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)} ${date.getDate()}`;
 }

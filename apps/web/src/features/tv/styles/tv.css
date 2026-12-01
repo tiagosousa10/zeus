@@ -1799,3 +1799,128 @@
   margin: 0;
   text-align: right;
 }
+
+.tv-guide-sources {
+  border: 1px solid #ffffff14;
+  border-radius: 18px;
+  padding: 14px 16px;
+  margin: 8px 0 14px;
+  display: grid;
+  gap: 10px;
+}
+.tv-guide-sources legend {
+  padding: 0 6px;
+  font-weight: 650;
+}
+.tv-guide-sources-hint,
+.tv-guide-source small,
+.tv-guide-fill small {
+  margin: 0;
+  color: #8d9ba3;
+  font-size: 12px;
+}
+.tv-guide-source,
+.tv-guide-source-add,
+.tv-guide-fill,
+.tv-guide-coverage {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.tv-guide-source > div,
+.tv-guide-fill > span {
+  flex: 1;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.tv-guide-source strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tv-guide-source-add input {
+  flex: 1;
+}
+.tv-guide-coverage {
+  font-size: 13px;
+  color: #b2b7c0;
+}
+.tv-guide-coverage .tv-preview-bar {
+  flex: 1;
+  height: 6px;
+  margin: 0;
+}
+
+.tv-guide-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.tv-guide-gap {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  border-radius: 12px;
+  border: 1px dashed #ffffff1c;
+  background: repeating-linear-gradient(
+    135deg,
+    #ffffff06 0 8px,
+    transparent 8px 16px
+  );
+  color: #8d9ba3;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  pointer-events: none;
+}
+.tv-guide-timeline button.is-past {
+  opacity: 0.6;
+}
+.tv-guide-timeline button[aria-pressed="true"] {
+  outline: 2px solid #7de3f0;
+  outline-offset: -2px;
+}
+.tv-guide-info {
+  display: grid;
+  grid-template-columns: minmax(240px, 320px) 1fr;
+  gap: 18px;
+  border: 1px solid #ffffff14;
+  border-radius: 20px;
+  background: #0b1113cc;
+  padding: 14px;
+  margin: 14px 0;
+}
+.tv-guide-info h2 {
+  margin: 4px 0;
+  font-size: 22px;
+  letter-spacing: -0.02em;
+}
+.tv-guide-info-copy p {
+  color: #b2b7c0;
+  line-height: 1.5;
+  max-width: 680px;
+}
+.tv-guide-info-meta {
+  font-size: 12px;
+  margin: 0;
+}
+@media (max-width: 760px) {
+  .tv-guide-info {
+    grid-template-columns: 1fr;
+  }
+}
+.tv-sheet .tv-guide-fill input {
+  width: auto;
+  flex: none;
+  margin: 2px 0 0;
+  padding: 0;
+}
+.tv-guide-fill {
+  align-items: flex-start;
+}

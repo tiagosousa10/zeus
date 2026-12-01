@@ -5,14 +5,27 @@ import { PortalCard, countryStyle } from "../components/PortalCard";
 import { PortalNavigation } from "../components/PortalNavigation";
 import { LiveChannels } from "../components/LiveChannels";
 import { ViewSwitcher } from "../components/ViewSwitcher";
+import { LivePreview } from "../components/LivePreview";
+import { isVirtualFolder, liveFolders } from "../models/folders";
+import { toggleHiddenItem } from "../models/helpers";
+import type { TVChannel } from "../models/types";
+import { useState } from "react";
 import "../styles/live-layout.css";
 export default function Live() {
   const tv = useTV();
   const [layout, setLayout] = useLiveLayout();
   const workspace = layout === "workspace";
-  const categories =
-    tv.summary?.sections.live?.categories.filter((c) => !c.hidden) || [];
+  const categories = liveFolders(tv.summary, tv.prefs);
   const category = categories.find((c) => c.id === tv.categoryId);
+  const portals = categories.filter((c) => !isVirtualFolder(c.id));
+  const [selected, setSelected] = useState<TVChannel | null>(null);
+  const preview =
+    workspace &&
+    category &&
+    selected &&
+    !tv.prefs.hiddenItems.live.includes(selected.id)
+      ? selected
+      : null;
   const total = tv.summary?.sections.live?.total || 0;
   return (
     <section
@@ -31,8 +44,7 @@ export default function Live() {
               <br />À tua porta.
             </h1>
             <p>
-              {total.toLocaleString("pt-PT")} canais · {categories.length}{" "}
-              pastas
+              {total.toLocaleString("pt-PT")} canais · {portals.length} pastas
             </p>
             <button onClick={tv.openFolders}>Gerir pastas</button>
           </div>
@@ -53,7 +65,7 @@ export default function Live() {
               <h1>
                 O teu espaço<span className="tv-heading-dot">.</span>
               </h1>
-              <p>{categories.length} portais. Um mundo para descobrir.</p>
+              <p>{portals.length} portais. Um mundo para descobrir.</p>
             </>
           ) : category ? (
             <>
@@ -74,13 +86,22 @@ export default function Live() {
           <ViewSwitcher value={layout} onChange={setLayout} />
         </div>
       </div>
-      <div className={workspace ? "tv-workspace" : "tv-live-content"}>
+      <div
+        className={
+          workspace
+            ? "tv-workspace" + (preview ? " tv-workspace--preview" : "")
+            : "tv-live-content"
+        }
+      >
         {workspace && (
           <PortalNavigation
             key="navigation"
             categories={categories}
             selected={category?.id}
-            onSelect={tv.setCategory}
+            onSelect={(id) => {
+              setSelected(null);
+              tv.setCategory(id);
+            }}
             onManage={tv.openFolders}
           />
         )}
@@ -90,8 +111,22 @@ export default function Live() {
               key={`${tv.listId}:${category.id}`}
               category={category}
               layout={layout}
+              {...(workspace
+                ? {
+                    selected: selected?.id,
+                    onSelect: (channel: TVChannel) => {
+                      setSelected(channel);
+                      tv.preview({
+                        section: "live",
+                        id: channel.id,
+                        title: channel.name,
+                        categoryId: channel.categoryId,
+                      });
+                    },
+                  }
+                : {})}
             />
-          ) : workspace && categories.length ? (
+          ) : workspace && portals.length ? (
             <div className="tv-workspace-welcome">
               <div className="tv-workspace-art">
                 <img src="/art/img/zeus-6.webp" alt="" />
@@ -112,17 +147,16 @@ export default function Live() {
                 </p>
                 <button
                   className="tv-primary"
-                  onClick={() => tv.setCategory(categories[0].id)}
+                  onClick={() => tv.setCategory(portals[0].id)}
                 >
-                  Explorar {categories[0].name}{" "}
-                  <span aria-hidden="true">↗</span>
+                  Explorar {portals[0].name} <span aria-hidden="true">↗</span>
                 </button>
                 <div className="tv-workspace-stats">
                   <span>
                     <strong>{total.toLocaleString("pt-PT")}</strong> canais
                   </span>
                   <span>
-                    <strong>{categories.length}</strong> portais
+                    <strong>{portals.length}</strong> portais
                   </span>
                   <span className="tv-workspace-live">
                     <i className="tv-on-air" /> Em direto
@@ -157,6 +191,18 @@ export default function Live() {
             </>
           )}
         </div>
+        {preview && (
+          <LivePreview
+            key={preview.id}
+            channel={preview}
+            onHide={() => {
+              setSelected(null);
+              void tv
+                .updatePrefs((p) => toggleHiddenItem(p, "live", preview.id))
+                .catch(() => {});
+            }}
+          />
+        )}
       </div>
     </section>
   );

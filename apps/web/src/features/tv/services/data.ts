@@ -6,6 +6,7 @@ import type {
 import type { PlaybackSession } from "../models/playback-helpers";
 import type { GuideGrid } from "../models/guide-helpers";
 import { api } from "../../../shared/services/api";
+import type { LiveSort } from "../../../../../../packages/contracts/tv-preferences";
 import type {
   Summary,
   Page,
@@ -118,10 +119,21 @@ export const tvAPI = {
       favorites?: boolean;
       q?: string;
       anchor?: string;
+      sort?: LiveSort;
     } = {},
   ) =>
     api<Page<T>>(
-      `${listPath(id)}/${s}/categories/${encodeURIComponent(c)}?page=${p}&size=48&${new URLSearchParams({ ...(filters.anchor ? { anchor: filters.anchor } : {}), ...(filters.tag ? { tag: filters.tag } : {}), ...(filters.q ? { q: filters.q } : {}), favorites: filters.favorites ? "1" : "0" })}`,
+      `${listPath(id)}/${s}/categories/${encodeURIComponent(c)}?page=${p}&size=48&${new URLSearchParams({ ...(filters.anchor ? { anchor: filters.anchor } : {}), ...(filters.tag ? { tag: filters.tag } : {}), ...(filters.q ? { q: filters.q } : {}), ...(filters.sort && filters.sort !== "default" ? { sort: filters.sort } : {}), favorites: filters.favorites ? "1" : "0" })}`,
+      { signal },
+    ),
+  hidden: (id: string, section: Section, signal?: AbortSignal) =>
+    api<{ id: string; name: string; category: string; logo?: string }[]>(
+      `${listPath(id)}/${section}/hidden`,
+      { signal },
+    ),
+  coverage: (id: string, signal?: AbortSignal) =>
+    api<{ channels: number; withGuide: number }>(
+      listPath(id) + "/epg/coverage",
       { signal },
     ),
   search: (id: string, signal?: AbortSignal) =>

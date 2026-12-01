@@ -176,3 +176,34 @@ test("loading a large guide lets other requests run before indexing finishes", a
     clearImmediate(turn);
   }
 });
+
+test("extra guides fill gaps, survive a failing main guide, and never cache emptiness", async () => {
+  const extra = `<tv><programme start="20261112200000 +0000" stop="20261112210000 +0000" channel="sic.pt"><title>Jornal da Noite</title></programme></tv>`;
+  const withExtras = {
+    ...list,
+    epgSources: [
+      "https://extra.example.test/a.xml",
+      "https://extra.example.test/b.xml",
+    ],
+    epgFillGaps: true,
+  };
+  setGuideFetch(async (url) => {
+    if (url.includes("/b.xml")) return new Response(extra);
+    if (url.includes("/a.xml")) throw new Error("extra down");
+    return new Response(xml);
+  });
+  const merged = await fetchGuide(withExtras, at("2026-11-12T19:00:00Z"));
+  assert.deepEqual([...merged.keys()].sort(), ["rtp1.pt", "sic.pt"]);
+  setGuideFetch(async (url) => {
+    if (url.includes("/b.xml")) return new Response(extra);
+    throw new Error("main down");
+  });
+  assert.deepEqual(
+    [...(await fetchGuide(withExtras, at("2026-11-12T19:00:00Z"))).keys()],
+    ["sic.pt"],
+  );
+  setGuideFetch(async () => {
+    throw new Error("everything down");
+  });
+  await assert.rejects(fetchGuide(withExtras, at("2026-11-12T19:00:00Z")));
+});

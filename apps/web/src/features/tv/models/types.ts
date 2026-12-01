@@ -47,6 +47,8 @@ export interface PlaybackTarget {
   title?: string;
   categoryId?: string;
   start?: number;
+  /** Plays in the page's preview slot instead of full screen. */
+  inline?: boolean;
 }
 export interface TVView {
   section: Section;

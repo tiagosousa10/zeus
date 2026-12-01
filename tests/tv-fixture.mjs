@@ -100,6 +100,12 @@ export async function tvFixture(page, { media, largeSearch = false } = {}) {
         url: `/api/iptv/play/${token}/${playbackMode === "hls" ? "index.m3u8" : playbackMode === "mpegts" ? "stream.ts" : playbackMode === "remux" ? "remux" : "file.mp4"}`,
         remux: playbackMode === "remux",
       };
+    } else if (/\/live\/hidden$/.test(p)) {
+      json = (member.getState().tv?.fixture?.hiddenItems?.live ?? []).map(
+        (id) => ({ id, name: `Canal ${id}`, category: "Portugal" }),
+      );
+    } else if (p.endsWith("/epg/coverage")) {
+      json = { channels: 49, withGuide: 45 };
     } else if (p.endsWith("/search-index")) {
       json = [
         ...(hiddenFor("live")
@@ -202,12 +208,18 @@ export async function tvFixture(page, { media, largeSearch = false } = {}) {
       const s = p.split("/")[5],
         all =
           p.includes("/fixture/") && hiddenFor(s) ? [] : items[s] || items.live;
-      const filtered =
-        u.searchParams.get("favorites") === "1"
-          ? all.filter((x) =>
-              member.getState().tv?.fixture?.favorites?.[s]?.includes(x.id),
-            )
-          : all;
+      const prefs = member.getState().tv?.fixture ?? {};
+      const hiddenItems = new Set(prefs.hiddenItems?.[s] ?? []);
+      const q = (u.searchParams.get("q") ?? "").toLowerCase();
+      let filtered = all.filter(
+        (x) =>
+          !hiddenItems.has(x.id) &&
+          (!q || x.name.toLowerCase().includes(q)) &&
+          (u.searchParams.get("favorites") !== "1" ||
+            prefs.favorites?.[s]?.includes(x.id)),
+      );
+      if (u.searchParams.get("sort") === "name")
+        filtered = [...filtered].sort((a, b) => a.name.localeCompare(b.name));
       const n = u.searchParams.has("anchor")
         ? Math.floor(+u.searchParams.get("anchor") / 48)
         : +(u.searchParams.get("page") || 0);

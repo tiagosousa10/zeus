@@ -656,8 +656,11 @@ try {
     .filter({ hasText: "Amanhã" })
     .first()
     .click();
-  await page.getByRole("dialog").waitFor();
-  await page.keyboard.press("Escape");
+  // A first click selects the programme into the info panel.
+  await page
+    .getByRole("region", { name: "Programa seleccionado" })
+    .getByRole("heading", { name: "Amanhã" })
+    .waitFor();
   await page.getByRole("button", { name: "Agora", exact: true }).click();
   assert.equal(
     new URLSearchParams(
@@ -719,19 +722,17 @@ try {
     );
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("Enter");
-    await page.getByRole("dialog").waitFor();
+    const panel = page.getByRole("region", { name: "Programa seleccionado" });
+    await panel.waitFor();
     await page.evaluate(() => window.__tvFixture.openSearch());
     await page
       .getByRole("combobox", { name: "Procurar canais, séries e filmes" })
       .waitFor();
     await page.keyboard.press("Escape");
-    assert.equal(
-      await page.getByRole("dialog").count(),
-      1,
-      "guide info survives search dismissal",
-    );
-    await page.keyboard.press("Escape");
     assert.equal(await page.getByRole("dialog").count(), 0);
+    await panel.waitFor();
+    await panel.getByRole("button", { name: "Fechar", exact: true }).click();
+    await panel.waitFor({ state: "detached" });
     await page.evaluate(() => {
       document.body.style.overflow = "auto";
       document.documentElement.style.setProperty(
@@ -741,6 +742,8 @@ try {
       );
     });
     await first.focus();
+    // First Enter selects the on-air programme, the second one plays it.
+    await page.keyboard.press("Enter");
     await page.keyboard.press("Enter");
     if (
       (await page

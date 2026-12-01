@@ -225,19 +225,26 @@ export function parseXmltv(text: string, from: number, to: number): GuideIndex {
   return index;
 }
 
-export async function fetchGuide(
-  list: IPTVList,
-  now: number,
-): Promise<GuideIndex> {
-  if (!list.epgUrl && list.type === "m3u") return new Map();
+/** Main guide first; extra guides add the channels it lacks (or replace it when empty). */
+export function mergeGuides(
+  main: GuideIndex,
+  extras: GuideIndex[],
+  fillGaps: boolean,
+): GuideIndex {
+  if (!fillGaps && main.size) return main;
+  const merged: GuideIndex = new Map(main);
+  for (const extra of extras)
+    for (const [channel, programmes] of extra)
+      if (!merged.get(channel)?.length) merged.set(channel, programmes);
+  return merged;
+}
+
+/** Days kept around now: the past ones serve catch-up, the next ones the guide. */
+export const GUIDE_PAST_DAYS = 3;
+export const GUIDE_FUTURE_DAYS = 7;
+
+async function fetchXmltv(url: string, now: number): Promise<GuideIndex> {
   try {
-    let url = list.epgUrl;
-    if (!url) {
-      const u = new URL("/xmltv.php", list.url);
-      u.searchParams.set("username", list.username ?? "");
-      u.searchParams.set("password", list.password ?? "");
-      url = u.href;
-    }
     const r = await fetcher(url, {
       timeout: 120_000,
       maxBytes: 160 * 1024 * 1024,
@@ -245,7 +252,8 @@ export async function fetchGuide(
     if (!r.ok) throw new ProviderError();
     const text = await r.text();
     if (!/<tv(?:\s|>)/.test(text)) throw new ProviderError();
-    const yesterday = Math.floor(now / 86_400_000) * 86_400_000 - 86_400_000;
+    const from =
+      Math.floor(now / 86_400_000) * 86_400_000 - GUIDE_PAST_DAYS * 86_400_000;
     const index: GuideIndex = new Map();
     const deadline = performance.now() + 10_000;
     let programmes = 0;
@@ -253,19 +261,59 @@ export async function fetchGuide(
       if (block) {
         if (++programmes > 1_000_000)
           throw new Error("XMLTV demasiado complexo.");
-        appendProgramme(index, block, yesterday, now + 7 * 86_400_000);
+        appendProgramme(
+          index,
+          block,
+          from,
+          now + GUIDE_FUTURE_DAYS * 86_400_000,
+        );
       } else {
         if (performance.now() > deadline)
           throw new Error("XMLTV demasiado lento.");
         await yieldToRequests();
       }
     }
-    for (const programmes of index.values())
-      programmes.sort((a, b) => a.start - b.start);
+    for (const list of index.values()) list.sort((a, b) => a.start - b.start);
     return index;
   } catch {
     throw new ProviderError();
   }
+}
+
+export async function fetchGuide(
+  list: IPTVList,
+  now: number,
+): Promise<GuideIndex> {
+  const extras = list.epgSources ?? [];
+  let mainUrl = list.epgUrl;
+  if (!mainUrl && list.type === "xtream") {
+    const u = new URL("/xmltv.php", list.url);
+    u.searchParams.set("username", list.username ?? "");
+    u.searchParams.set("password", list.password ?? "");
+    mainUrl = u.href;
+  }
+  let main: GuideIndex = new Map();
+  let mainError: unknown;
+  if (mainUrl)
+    try {
+      main = await fetchXmltv(mainUrl, now);
+    } catch (error) {
+      // Without extra guides a failing main guide is still an error.
+      if (!extras.length) throw error;
+      mainError = error;
+    }
+  if (!extras.length || (!list.epgFillGaps && main.size)) return main;
+  // One at a time: each guide may be large, and parsing yields to requests.
+  const loaded: GuideIndex[] = [];
+  for (const url of extras)
+    try {
+      loaded.push(await fetchXmltv(url, now));
+    } catch {
+      // A broken extra guide never hides the others.
+    }
+  // Nothing loaded is an error, so an empty guide is not cached for an hour.
+  if (mainError && !loaded.length) throw mainError;
+  return mergeGuides(main, loaded, list.epgFillGaps === true);
 }
 
 export function nowNext(

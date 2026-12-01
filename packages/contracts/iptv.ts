@@ -91,4 +91,8 @@ export type IPTVList = {
   username?: string;
   password?: string;
   epgUrl?: string;
+  /** Extra XMLTV guides, private like the provider credentials. */
+  epgSources?: string[];
+  /** Channels the main guide lacks use the extra guides, in order. */
+  epgFillGaps?: boolean;
 };

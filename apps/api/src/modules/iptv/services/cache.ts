@@ -225,7 +225,15 @@ export function getGuide(userId: string, list: IPTVList): Promise<GuideIndex> {
   return cached(
     userId,
     list.id,
-    sha256(JSON.stringify([listKey(userId, list), "guide", list.epgUrl ?? ""])),
+    sha256(
+      JSON.stringify([
+        listKey(userId, list),
+        "guide",
+        list.epgUrl ?? "",
+        list.epgSources ?? [],
+        list.epgFillGaps === true,
+      ]),
+    ),
     3600_000,
     (now) => fetchGuide(list, now),
     false,

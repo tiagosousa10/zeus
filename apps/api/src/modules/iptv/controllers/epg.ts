@@ -23,6 +23,10 @@ export const gridGuide = async (c: Context) => {
     ),
   );
 };
+export const guideCoverage = async (c: Context) =>
+  c.json(
+    await service.guideCoverage(c.get("member").id, c.req.param("listId")!),
+  );
 export const channelGuide = async (c: Context) => {
   const query = timeWindow.safeParse(c.req.query());
   if (!query.success) return c.json({ error: "Pedido inválido." }, 400);

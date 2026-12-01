@@ -1,11 +1,27 @@
 import type { Section, TVCategory } from "./iptv.js";
 
+export const LIVE_SORTS = [
+  "default",
+  "name",
+  "number",
+  "recent",
+  "popular",
+] as const;
+export type LiveSort = (typeof LIVE_SORTS)[number];
+/** Most channels a member keeps in the watch history of one list. */
+export const MAX_WATCHED = 500;
+
 export interface TVListPrefs {
   pinned: Record<Section, string[]>;
   order: Record<Section, string[]>;
   hidden: Record<Section, string[]>;
   shownAdult: Record<Section, string[]>;
   favorites: Record<Section, string[]>;
+  /** Individual channels or titles the member chose to hide. */
+  hiddenItems: Record<Section, string[]>;
+  /** Live channels watched: last time and how many times. */
+  watched: Record<string, { at: number; count: number }>;
+  liveSort?: LiveSort;
   progress: Record<
     string,
     { position: number; duration: number; updatedAt: number }
@@ -26,6 +42,8 @@ export function defaultPrefs(): TVListPrefs {
     hidden: empty(),
     shownAdult: empty(),
     favorites: empty(),
+    hiddenItems: empty(),
+    watched: {},
     progress: {},
   };
 }
@@ -45,6 +63,7 @@ export function prefsFor(
     "hidden",
     "shownAdult",
     "favorites",
+    "hiddenItems",
   ] as const) {
     const value = raw[key];
     if (!value || typeof value !== "object") continue;
@@ -90,7 +109,42 @@ export function prefsFor(
       );
   }
   if (typeof raw.lastChannel === "string") out.lastChannel = raw.lastChannel;
+  const watched = raw.watched;
+  if (watched && typeof watched === "object" && !Array.isArray(watched))
+    out.watched = Object.fromEntries(
+      Object.entries(watched)
+        .filter(
+          ([, w]) =>
+            w &&
+            typeof w === "object" &&
+            Number.isFinite(w.at) &&
+            Number.isFinite(w.count),
+        )
+        .slice(0, MAX_WATCHED)
+        .map(([id, w]) => [id, { at: w.at, count: w.count }]),
+    );
+  if (LIVE_SORTS.includes(raw.liveSort as LiveSort))
+    out.liveSort = raw.liveSort as LiveSort;
   return out;
+}
+
+/** Records one more view of a channel, forgetting the oldest beyond the limit. */
+export function recordWatched(
+  watched: TVListPrefs["watched"],
+  id: string,
+  at: number,
+): TVListPrefs["watched"] {
+  const next = {
+    ...watched,
+    [id]: { at, count: (watched[id]?.count ?? 0) + 1 },
+  };
+  const ids = Object.keys(next);
+  if (ids.length <= MAX_WATCHED) return next;
+  ids
+    .sort((a, b) => next[a].at - next[b].at)
+    .slice(0, ids.length - MAX_WATCHED)
+    .forEach((old) => delete next[old]);
+  return next;
 }
 
 export function isCategoryHidden(c: TVCategory, p: TVListPrefs): boolean {

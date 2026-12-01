@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zeus · TV e Guia (TIA-760)</title>
+<style>
+:root{--tv:#7de3f0;--ink:#f5f5f7;--dim:#b2b7c0;--mute:#8d9ba3;--line:#ffffff1c;--card:#0f1517;--glass:rgba(22,26,28,.82);--font:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:#f7f7f5;color:#1d1d1f;font-family:var(--font);padding:28px 24px 60px}
+header.doc small{letter-spacing:.3em;font-size:11px;text-transform:uppercase;color:#555}
+header.doc h1{font-size:26px;margin:8px 0 4px;letter-spacing:-.02em}
+header.doc p{margin:0 0 18px;color:#555;font-size:14px}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+.tabs button{font:inherit;font-size:14px;padding:9px 16px;border-radius:99px;border:1px solid #ddd;background:#fff;cursor:pointer}
+.tabs button[aria-pressed=true]{background:#1d1d1f;color:#fff;border-color:#1d1d1f}
+.note{max-width:1100px;font-size:13px;color:#444;margin:14px 0 0;line-height:1.55}
+.note b{color:#111}
+
+.stage{position:relative;max-width:1360px;min-height:900px;border-radius:18px;overflow:hidden;color:var(--ink);background:
+ radial-gradient(60% 40% at 10% 0%,rgba(19,69,83,.55),transparent 70%),radial-gradient(50% 40% at 100% 0%,rgba(83,30,37,.45),transparent 70%),#04070a;box-shadow:0 18px 55px #0003;font-size:14px}
+button{font:inherit;color:inherit;cursor:pointer}
+.pill{border:1px solid var(--line);background:#ffffff09;border-radius:99px;padding:8px 15px;color:#c8cbd1;font-size:13px;white-space:nowrap}
+.pill.on{background:var(--tv);color:#06191c;border-color:var(--tv);font-weight:650}
+.pill.ghost{background:transparent}
+.ib{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:#ffffff09;display:inline-grid;place-items:center;color:#c8cbd1;flex:none}
+.ib.on{color:var(--tv)}
+.topnav{display:flex;align-items:center;gap:14px;padding:16px 30px;background:#0c1416cc;border-bottom:1px solid #ffffff10}
+.topnav b{letter-spacing:.45em;font-size:15px;margin-right:16px}
+.seg{display:flex;gap:4px;padding:4px;border:1px solid var(--line);border-radius:99px}
+.seg span{padding:7px 14px;border-radius:99px;font-size:13px;color:var(--dim)}
+.seg span.on{background:#f5f5f7;color:#111;font-weight:600}
+.grow{flex:1}
+.search{border:1px solid var(--line);border-radius:12px;padding:8px 14px;color:var(--dim);font-size:13px;min-width:170px}
+.main{padding:20px 30px 30px}
+.eyebrow{font:600 10px/1 ui-monospace,Menlo,monospace;letter-spacing:.3em;color:var(--tv);text-transform:uppercase}
+h2.big{font-size:44px;letter-spacing:-.04em;margin:8px 0 18px;font-weight:800}
+.row{display:flex;align-items:center;gap:8px}
+.logo{width:38px;height:38px;border-radius:10px;background:#ffffff14;border:1px solid #ffffff12;display:grid;place-items:center;font-weight:800;font-size:11px;flex:none}
+.num{width:26px;text-align:right;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums;flex:none}
+.bar{height:3px;border-radius:3px;background:#ffffff1f;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--tv)}
+.star{color:var(--mute)}
+.star.on{color:var(--tv)}
+.badge{font-size:10px;font-weight:700;letter-spacing:.05em;padding:3px 7px;border-radius:6px;border:1px solid #7de3f055;background:#7de3f017;color:var(--tv)}
+.badge::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--tv);margin-right:5px;vertical-align:1px}
+.soon{font-size:10px;font-weight:700;letter-spacing:.04em;padding:2px 6px;border-radius:5px;background:#ffffff14;color:var(--mute);margin-left:6px;text-transform:uppercase}
+
+/* Workspace */
+.ws{display:grid;grid-template-columns:230px minmax(0,1fr) 400px;border:1px solid #ffffff14;border-radius:22px;background:#0b1113cc;min-height:600px;overflow:hidden}
+.ws>section{padding:18px;border-right:1px solid #ffffff10;min-width:0}
+.ws>section:last-child{border-right:0;background:#0d1416}
+.portal{display:flex;align-items:center;gap:10px;padding:10px 10px;border-radius:12px;font-size:14px}
+.portal small{margin-left:auto;color:var(--mute);font-size:11px;font-family:ui-monospace,Menlo,monospace}
+.portal.on{background:#ffffff0d;border:1px solid #7de3f040}
+.portal.group{color:var(--dim)}
+.sep{height:1px;background:#ffffff10;margin:10px 0}
+.toolbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.select{border:1px solid var(--line);border-radius:99px;padding:8px 14px;font-size:13px;color:var(--dim);background:#ffffff09}
+.ch{display:flex;align-items:center;gap:12px;padding:9px 10px;border-radius:14px;border:1px solid transparent}
+.ch:hover{background:#ffffff08}
+.ch.sel{background:#7de3f00f;border-color:#7de3f040}
+.ch .t{flex:1;min-width:0}
+.ch .t b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ch .t span{display:block;font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:2px 0 5px}
+.ch .t .bar{width:70%}
+.ch.playing b{color:var(--tv)}
+.count{font-size:12px;color:var(--mute);margin-left:auto}
+.preview{position:relative;aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:linear-gradient(180deg,#1d3236,#2f4a48 50%,#121c1c);border:1px solid #ffffff14}
+.preview svg{position:absolute;inset:auto 0 0 0;width:100%;height:65%}
+.preview .over{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:10px;background:linear-gradient(#0007,transparent 35%,transparent 60%,#000a)}
+.pv-title{display:flex;align-items:center;gap:10px;margin:14px 0 6px}
+.pv-title b{font-size:20px;letter-spacing:-.02em}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 14px}
+.daytabs{display:flex;gap:4px;margin-bottom:8px}
+.prog{display:grid;grid-template-columns:52px 1fr;gap:10px;padding:9px 8px;border-radius:12px;font-size:13px}
+.prog time{color:var(--mute);font-variant-numeric:tabular-nums}
+.prog b{font-weight:600}
+.prog p{margin:4px 0 0;color:var(--dim);font-size:12px;line-height:1.45}
+.prog.now{background:#7de3f00d;border:1px solid #7de3f030}
+.prog.past{opacity:.6}
+.prog .meta{display:flex;align-items:center;gap:8px;margin-top:4px;font-size:12px;color:var(--dim)}
+
+/* Sort menu / context */
+.pop{position:absolute;background:var(--glass);backdrop-filter:blur(26px);border:1px solid #ffffff1f;border-radius:16px;padding:8px;box-shadow:0 20px 60px #000a;z-index:3;min-width:230px}
+.pop button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;background:transparent;padding:9px 10px;border-radius:10px;font-size:13px}
+.pop button:hover{background:#ffffff12}
+.pop button.sel{color:var(--tv)}
+.pop .chk{width:14px}
+.toast{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);background:var(--glass);backdrop-filter:blur(20px);border:1px solid #ffffff1f;border-radius:14px;padding:12px 16px;font-size:13px;display:flex;gap:12px;align-items:center;box-shadow:0 20px 50px #000a}
+.toast button{border:0;background:transparent;color:var(--tv);font-weight:650}
+
+/* Player panel */
+.player{position:absolute;inset:0;background:#000}
+.player .scene{position:absolute;inset:0;background:radial-gradient(60% 50% at 40% 30%,#c9b98a44,transparent 70%),linear-gradient(180deg,#1d3236,#2f4a48 45%,#121c1c)}
+.player .scene svg{position:absolute;inset:auto 0 0 0;width:100%;height:70%}
+.player .top{position:absolute;left:24px;right:440px;top:20px;display:flex;align-items:center;gap:12px}
+.player .top b{font-size:18px}
+.player .top span{font-size:12px;color:#e2e2e6cc;display:block}
+.player .bot{position:absolute;left:24px;right:440px;bottom:20px}
+.side{position:absolute;top:0;right:0;bottom:0;width:410px;background:var(--glass);backdrop-filter:blur(28px);border-left:1px solid #ffffff1a;padding:18px;display:flex;flex-direction:column;gap:10px}
+.side h3{margin:0;font-size:18px}
+.side .ch{border-radius:12px}
+
+/* Guide */
+.days{display:flex;gap:6px;overflow:auto;padding-bottom:4px}
+.days .pill{padding:7px 12px}
+.days .pill small{display:block;font-size:10px;opacity:.75}
+.ginfo{display:grid;grid-template-columns:320px 1fr;gap:18px;border:1px solid #ffffff14;border-radius:20px;background:#0b1113cc;padding:14px;margin:14px 0}
+.ginfo .preview{aspect-ratio:16/9}
+.ginfo h3{margin:4px 0 4px;font-size:22px;letter-spacing:-.02em}
+.ginfo p{margin:6px 0;color:var(--dim);line-height:1.5;font-size:13px;max-width:640px}
+.grid{position:relative;border:1px solid #ffffff12;border-radius:18px;overflow:hidden;background:#090e10}
+.ghead{display:grid;grid-template-columns:210px 1fr;border-bottom:1px solid #ffffff12;font-size:12px;color:var(--mute)}
+.ghead .ctl{display:flex;gap:4px;align-items:center;padding:8px 8px}
+.ghead .ctl .pill{padding:5px 8px;font-size:11px}
+.ticks{position:relative;height:40px}
+.ticks span{position:absolute;top:13px;transform:translateX(-50%)}
+.grow-row{display:grid;grid-template-columns:210px 1fr;border-bottom:1px solid #ffffff0c;height:58px}
+.gch{display:flex;align-items:center;gap:10px;padding:0 12px;font-size:13px;border-right:1px solid #ffffff0c}
+.gch b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lane{position:relative}
+.blk{position:absolute;top:6px;bottom:6px;border-radius:12px;border:1px solid #ffffff14;background:#121a1d;padding:7px 10px;font-size:12px;overflow:hidden;white-space:nowrap}
+.blk time{display:block;color:var(--mute);font-size:11px}
+.blk b{font-weight:600}
+.blk.past{opacity:.55}
+.blk.onair{border-color:#7de3f055;background:#10201f}
+.blk.sel{outline:2px solid var(--tv);outline-offset:-2px}
+.blk.noinfo{background:repeating-linear-gradient(135deg,#ffffff06 0 8px,transparent 8px 16px);color:var(--mute);border-style:dashed}
+.nowline{position:absolute;top:0;bottom:0;width:2px;background:#ff5a4e;z-index:2}
+.nowline::before{content:"";position:absolute;top:-1px;left:-4px;width:10px;height:10px;border-radius:50%;background:#ff5a4e}
+
+/* Manage */
+.modal{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:760px;max-width:calc(100% - 40px);background:#111719;border:1px solid #ffffff1a;border-radius:28px;padding:26px;box-shadow:0 30px 90px #000c}
+.modal h3{font-size:26px;margin:0 0 6px;letter-spacing:-.02em}
+.modal p.lead{margin:0 0 14px;color:var(--dim)}
+.item{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid #ffffff14;border-radius:16px;margin-bottom:8px;background:#ffffff05}
+.item .t{flex:1}
+.item .t small{display:block;color:var(--mute);font-size:12px;margin-top:2px}
+.dimmed{position:absolute;inset:0;background:#000b;backdrop-filter:blur(6px)}
+.field{border:1px solid #ffffff1f;border-radius:12px;padding:11px 14px;color:var(--dim);background:#0b1012;font-size:13px}
+.toggle{width:42px;height:24px;border-radius:99px;background:var(--tv);position:relative;flex:none}
+.toggle::after{content:"";position:absolute;top:3px;right:3px;width:18px;height:18px;border-radius:50%;background:#0b1214}
+.cover{display:flex;align-items:center;gap:12px;margin-top:12px;font-size:13px;color:var(--dim)}
+.cover .bar{flex:1;height:6px}
+h4{margin:18px 0 8px;font-size:14px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header class="doc">
+ <small>Zeus / TIA-760 · Fase B · TV e Guia</small>
+ <h1>Encontrar o canal certo, sem sair do que está a dar.</h1>
+ <p>Fluxos da Zus Player no estilo actual da TV do Zeus. Mockups sem dados reais.</p>
+</header>
+<nav class="tabs" id="tabs"></nav>
+<section class="stage" id="stage"></section>
+<p class="note" id="note"></p>
+<script>
+const star=(on)=>`<span class="star ${on?'on':''}">${on?'★':'☆'}</span>`;
+const scene=`<svg viewBox="0 0 1600 600" preserveAspectRatio="none"><path d="M0 420L260 230 420 330 640 120 860 300 1060 190 1300 330 1600 220V600H0z" fill="#3e5a57"/><path d="M0 480L300 360 560 450 820 330 1100 440 1400 360 1600 420V600H0z" fill="#26393a"/><path d="M0 560C400 470 900 520 1600 480V600H0z" fill="#121c1c"/></svg>`;
+const nav=`<div class="topnav"><b>ZEUS</b><div class="seg"><span>Cinema</span><span class="on">TV</span></div><div class="seg"><span class="on">Ao vivo</span><span>Séries</span><span>Filmes</span></div><span class="grow"></span><span class="search">⌕ Pesquisar ⌘K</span></div>`;
+const chans=[['1','RTP1','Telejornal','21:00','A seguir · Grande Entrevista',57,true],['2','RTP2','Documentário: Açores','21:15','A seguir · Cinema europeu',30,false],['3','SIC','Jornal da Noite','20:00','A seguir · Novela',88,true],['4','TVI','Jornal Nacional','20:00','A seguir · Big Brother',80,false],['5','CNN','Sem informação de programa','','',0,false],['6','SPT1','Liga Portugal: Benfica × Porto','20:30','A seguir · Resumo',41,false],['7','HIST','Os construtores do império','21:10','A seguir · Mistérios',22,false]];
+const chRow=(c,i,sel)=>`<div class="ch ${sel?'sel':''} ${i===0?'playing':''}"><span class="num">${c[0]}</span><span class="logo">${c[1].slice(0,3)}</span><span class="t"><b>${c[1]}</b><span>${c[2]}${c[3]?' · '+c[3]:''}</span>${c[5]?`<div class="bar"><i style="width:${c[5]}%"></i></div>`:''}</span>${star(c[6])}</div>`;
+const portals=`<div class="row" style="justify-content:space-between;margin-bottom:10px"><b>Os teus portais</b><small style="color:var(--mute)">6</small></div><div class="search" style="margin-bottom:10px">⌕ Encontrar portal…</div><div class="portal group">★ Favoritos <small>12</small></div><div class="portal group">↺ Vistos recentemente <small>20</small></div><div class="sep"></div><div class="portal on">🇵🇹 Portugal <small>49</small></div><div class="portal">🇧🇷 Brasil <small>595</small></div><div class="portal">🇪🇸 Espanha <small>345</small></div><div class="portal">🇫🇷 França <small>759</small></div><div class="sep"></div><div class="portal group">Gerir pastas ↗</div>`;
+const toolbar=(sortOpen)=>`<div class="toolbar"><span class="search" style="flex:1">⌕ Procurar em Portugal</span><button class="pill on">Todos</button><button class="pill">★ Favoritos</button><button class="pill">HD</button><button class="select">Ordenar: ${sortOpen?'Número':'Padrão'} ▾</button><span class="count">49 canais</span></div>`;
+const previewCol=`<div class="preview">${scene}<div class="over"><div class="row"><span class="badge">EM DIRETO</span><span class="grow"></span><span style="font-size:11px;color:#fff">⤢</span></div><div class="row" style="font-size:12px"><span>❚❚</span><span class="grow"></span><span>🔊</span></div></div></div>
+<div class="pv-title"><span class="logo">RTP</span><div><b>RTP1</b><div style="font-size:12px;color:var(--dim)">Canal 1 · Portugal</div></div></div>
+<div class="actions"><button class="pill on">▶ Ecrã inteiro</button><button class="pill">★ Favorito</button><button class="pill">Esconder canal</button><button class="pill ghost" title="Fase C">↺ Ver de novo<span class="soon">fase C</span></button></div>
+<div class="daytabs"><button class="pill">Ontem</button><button class="pill on">Hoje</button><button class="pill">Amanhã</button></div>
+<div class="prog past"><time>19:00</time><div><b>Portugal em Direto</b><div class="meta">↺ Ver desde o início<span class="soon">fase C</span></div></div></div>
+<div class="prog now"><time>21:00</time><div><b>Telejornal</b> <span class="badge">AGORA</span><div class="bar" style="margin:7px 0 4px"><i style="width:57%"></i></div><div class="meta">26 min restantes</div><p>As notícias do dia, com análise e reportagens de todo o país. Mostrar mais ▾</p></div></div>
+<div class="prog"><time>22:00</time><div><b>Grande Entrevista</b></div></div>
+<div class="prog"><time>23:05</time><div><b>Cinema: A Gaiola Dourada</b></div></div>`;
+
+const states=[
+{id:'workspace',label:'Workspace com pré-visualização',html:()=>nav+`<div class="main"><div class="eyebrow">TV · Workspace</div><h2 class="big">O teu espaço.</h2><div class="ws"><section>${portals}</section><section>${toolbar(false)}${chans.map((c,i)=>chRow(c,i,i===0)).join('')}</section><section>${previewCol}</section></div></div>`,
+ note:'<b>Três colunas</b> no modo Workspace (Cartões e Lista ficam como estão): portais com <b>Favoritos</b> e <b>Vistos recentemente</b> no topo · lista de canais com número, programa actual e barra de progresso · <b>pré-visualização</b> com o guia do canal (Ontem/Hoje/Amanhã, «N min restantes», descrição expansível). <b>1.º clique</b> num canal pré-visualiza ali; <b>2.º clique</b> (ou duplo clique, ou «Ecrã inteiro») abre o leitor. Mudar de página da TV continua a tocar no mini-leitor. Colunas redimensionáveis e larguras memorizadas.'},
+{id:'sort',label:'Ordenar e esconder',html:()=>nav+`<div class="main"><div class="eyebrow">TV · Workspace</div><h2 class="big">O teu espaço.</h2><div class="ws"><section>${portals}</section><section style="position:relative">${toolbar(true)}${chans.map((c,i)=>chRow(c,i,i===2)).join('')}
+<div class="pop" style="right:84px;top:56px"><button><span class="chk"></span>Padrão da lista</button><button><span class="chk"></span>Nome</button><button class="sel"><span class="chk">✓</span>Número</button><button><span class="chk"></span>Vistos recentemente</button><button><span class="chk"></span>Mais vistos</button></div>
+<div class="pop" style="left:220px;top:246px;min-width:210px"><button>▶ Ver em ecrã inteiro</button><button>★ Tirar dos favoritos</button><button>⊘ Esconder canal</button></div>
+</section><section>${previewCol}</section></div></div><div class="toast">SIC escondido. Repõe em Gerir pastas → Canais escondidos. <button>Anular</button></div>`,
+ note:'<b>Ordenar</b> por padrão da lista, nome, número, vistos recentemente ou mais vistos (preferência memorizada por lista). Cada vez que um canal toca, o Zeus regista quando e quantas vezes — base de «Vistos recentemente» e «Mais vistos». <b>Esconder canal</b> pelo menu do canal (clique direito ou botão ⋯), com aviso e «Anular»; tecla <b>F</b> alterna favorito no canal seleccionado. Os números de canal (da lista ou posição) aparecem em todas as vistas e servem o zapping por número.'},
+{id:'player',label:'Canais dentro do leitor',html:()=>`<div class="player"><div class="scene">${scene}</div><div class="top"><span class="logo">RTP</span><div><b>RTP1</b><span>Telejornal · 21:00–22:00 · A seguir: Grande Entrevista</span></div><span class="grow"></span><span class="badge">EM DIRETO</span></div><div class="bot"><div class="row" style="font-size:12px;color:var(--dim);gap:12px;margin-bottom:10px"><span>21:00</span><div class="bar" style="flex:1;height:4px"><i style="width:57%"></i></div><span>22:00</span><b style="color:#fff">26 min restantes</b></div><div class="row" style="gap:14px;font-size:18px"><span>▲</span><span>▼</span><span>🔊</span><span style="font-size:13px">21:34</span><span class="grow"></span><span style="color:var(--tv)">☰</span><span>⚙</span><span>⛶</span></div></div>
+<aside class="side"><div class="row"><h3>Canais</h3><span class="grow"></span><span class="ib">✕</span></div><button class="select" style="text-align:left">Portugal · 49 canais ▾</button><span class="search">⌕ Procurar em Portugal</span><div class="row"><button class="pill on">Todos</button><button class="pill">★ Favoritos</button><button class="pill">Recentes</button><button class="pill">HD</button></div><div style="overflow:hidden">${chans.map((c,i)=>chRow(c,i,i===0)).join('')}</div><div class="row" style="justify-content:space-between;margin-top:auto"><button class="pill">Anteriores</button><span style="font-size:12px;color:var(--mute)">1–48 de 49</span><button class="pill">Mais canais</button></div></aside></div>`,
+ note:'<b>Painel de canais</b> no leitor (Enter ou ☰), absorve o TIA-359: escolher outra <b>categoria</b> sem sair, <b>pesquisa</b> dentro da categoria (só pede ao servidor, nunca carrega a lista inteira), filtros Favoritos/Recentes/HD, programa actual com progresso e ★ sem reiniciar a emissão. Navegar no painel não muda de canal; escolher outro canal troca uma vez e fecha; escolher o actual só fecha. Esc fecha o painel antes do leitor. ↑/↓ e números continuam a funcionar com o painel fechado e passam a percorrer a categoria inteira (não só a página).'},
+{id:'guide',label:'Guia de 10 dias',html:()=>{const W=1000;const x=t=>((t-19)/4)*100;const blk=(s,e,txt,cls='')=>`<div class="blk ${cls}" style="left:${x(s)}%;width:calc(${x(e)-x(s)}% - 4px)"><time>${fmt(s)}–${fmt(e)}</time><b>${txt}</b></div>`;const fmt=t=>`${String(Math.floor(t)).padStart(2,'0')}:${String(Math.round((t%1)*60)).padStart(2,'0')}`;
+ const rows=[['1','RTP1',[[19,20,'Portugal em Direto','past'],[20,21,'Jornal da Tarde','past'],[21,22,'Telejornal','onair sel'],[22,23.1,'Grande Entrevista']]],['2','RTP2',[[19,21.25,'Documentário: Açores','onair'],[21.25,23,'Cinema europeu']]],['3','SIC',[[19,20,'Notícias','past'],[20,21.5,'Jornal da Noite','onair'],[21.5,23,'Novela']]],['5','CNN',[[19,23,'Sem informação','noinfo']]],['6','SPT1',[[19,20.5,'Antevisão','past'],[20.5,22.5,'Benfica × Porto','onair'],[22.5,23,'Resumo']]]];
+ return nav+`<div class="main"><div class="row" style="gap:8px;margin-bottom:6px"><button class="pill">Portais</button><button class="pill on">Guia</button></div><h2 class="big" style="margin-bottom:10px">Guia</h2>
+ <div class="row" style="gap:10px;flex-wrap:wrap"><div class="days">${['Sáb 28','Dom 29','Ontem','Hoje','Amanhã','Qui 4','Sex 5','Sáb 6','Dom 7'].map(d=>`<button class="pill ${d==='Hoje'?'on':''}">${d}</button>`).join('')}</div><span class="grow"></span><button class="select">Portugal ▾</button><button class="pill">★ Só favoritos</button></div>
+ <div class="ginfo"><div class="preview">${scene}</div><div><div class="row"><span class="badge">AGORA</span><span style="font-size:12px;color:var(--dim)">RTP1 · 21:00–22:00 · 26 min restantes</span></div><h3>Telejornal</h3><p>As notícias do dia, com análise e reportagens de todo o país. Edição apresentada a partir de Lisboa com ligação às delegações regionais.</p><div class="actions"><button class="pill on">▶ Ver agora</button><button class="pill ghost">● Gravar<span class="soon">fase C</span></button><button class="pill ghost">↺ Ver de novo<span class="soon">fase C</span></button><button class="pill">★ Favorito</button></div></div></div>
+ <div class="grid"><div class="ghead"><div class="ctl"><button class="pill">‹ 1 h</button><button class="pill">Agora</button><button class="pill">1 h ›</button></div><div class="ticks">${[19,19.5,20,20.5,21,21.5,22,22.5].map(t=>`<span style="left:${x(t)}%">${fmt(t)}</span>`).join('')}</div></div>
+ <div style="position:relative">${rows.map(r=>`<div class="grow-row"><div class="gch"><span class="num">${r[0]}</span><span class="logo">${r[1].slice(0,3)}</span><b>${r[1]}</b></div><div class="lane">${r[2].map(b=>blk(...b)).join('')}</div></div>`).join('')}<div class="nowline" style="left:calc(210px + (100% - 210px) * ${x(21.57)/100})"></div></div></div></div>`},
+ note:'<b>10 dias</b> (3 para trás, hoje, 6 para a frente) mantendo a hora ao mudar de dia. A grelha mostra 2 a 8 horas consoante a largura, em blocos de 30 min; «‹ 1 h», «Agora», «1 h ›», roda/Shift+roda (±30 min) e PgUp/PgDn (janela inteira). Buracos aparecem como <b>«Sem informação»</b>. <b>1.º clique</b> num programa selecciona-o e mostra-o no painel de cima (com pré-visualização do canal); <b>2.º clique</b> ou «Ver agora» toca. Programas passados abrem catch-up e «Gravar» agenda — ambos na fase C.'},
+{id:'manage',label:'Canais escondidos e fontes do guia',html:()=>nav+`<div class="main"><h2 class="big">Portugal</h2></div><div class="dimmed"></div>
+ <div class="modal" style="top:24px;transform:translateX(-50%)"><div class="row"><h3 style="flex:1">Gerir pastas</h3><span class="ib">✕</span></div><p class="lead">Os teus portais, à tua maneira. Fixa até quatro por secção.</p><div class="row" style="margin-bottom:14px"><button class="pill">Ao vivo</button><button class="pill">Séries</button><button class="pill">Filmes</button><button class="pill on">Canais escondidos · 3</button></div>
+ ${[['SIC','Portugal · escondido há 2 min'],['Canal Shopping','Portugal · escondido a 12/11'],['TV Local Norte','Portugal · escondido a 3/11']].map(c=>`<div class="item"><span class="logo">${c[0].slice(0,3)}</span><div class="t"><b>${c[0]}</b><small>${c[1]}</small></div><button class="pill">Mostrar</button></div>`).join('')}
+ <div class="row" style="margin-top:12px"><button class="pill">Mostrar todos</button><span class="grow"></span><button class="pill on">Concluído</button></div>
+ <h4 style="margin-top:26px;border-top:1px solid #ffffff14;padding-top:18px">Configuração da TV → Editar «Casa» → Guia de programação</h4>
+ <div class="item"><div class="t"><b>Guia do fornecedor</b><small>Automático (xmltv.php) · 412 canais · actualizado há 2 h</small></div><span class="badge" style="border-color:#4cd98755;background:#4cd98717;color:#4cd987">PRINCIPAL</span></div>
+ <div class="item"><div class="t"><b>epg.exemplo.pt/guia.xml.gz</b><small>Fonte extra · 96 canais · actualizado há 2 h</small></div><button class="pill">Remover</button></div>
+ <div class="row"><span class="field" style="flex:1">https://… endereço XMLTV (.xml ou .xml.gz)</span><button class="pill on">Adicionar fonte</button></div>
+ <div class="item" style="margin-top:10px"><div class="t"><b>Preencher lacunas com as outras fontes</b><small>Canais sem programação no guia principal usam as fontes extra, por ordem.</small></div><span class="toggle"></span></div>
+ <div class="cover">Cobertura<div class="bar"><i style="width:91%"></i></div><b style="color:#fff">438 de 480 canais com guia</b></div></div>`,
+ note:'<b>Canais escondidos</b> passam a ter separador próprio em «Gerir pastas» (as categorias já se escondem, fixam e ordenam lá), com «Mostrar» e «Mostrar todos». <b>Guia de programação</b> por lista: a fonte do fornecedor continua automática; podes juntar <b>fontes XMLTV extra</b> (http/https, .xml ou .xml.gz — endereços mostrados sem credenciais) e ligar <b>«Preencher lacunas»</b> para os canais sem guia. A <b>cobertura</b> mostra quantos canais têm programação. O guia passa a guardar 3 dias para trás (hoje guarda 1).'}
+];
+const tabs=document.getElementById('tabs'),stage=document.getElementById('stage'),note=document.getElementById('note');
+function show(id){const s=states.find(x=>x.id===id);stage.innerHTML=s.html();note.innerHTML=s.note;[...tabs.children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===id));history.replaceState(null,'','#'+id)}
+states.forEach(s=>{const b=document.createElement('button');b.textContent=s.label;b.dataset.id=s.id;b.onclick=()=>show(s.id);tabs.append(b)});
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(states.some(s=>s.id===h))show(h)});
+show(states.some(s=>s.id===location.hash.slice(1))?location.hash.slice(1):'workspace');
+</script>
+</body>
+</html>

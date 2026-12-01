@@ -42,3 +42,14 @@ export const detailFor =
       ),
     );
   };
+export const listHiddenItems = async (c: Context) => {
+  const section = sectionSchema.safeParse(c.req.param("section"));
+  if (!section.success) return c.json({ error: "Pedido inválido." }, 400);
+  return c.json(
+    await service.listHiddenItems(
+      c.get("member").id,
+      c.req.param("listId")!,
+      section.data,
+    ),
+  );
+};
