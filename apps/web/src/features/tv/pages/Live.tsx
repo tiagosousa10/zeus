@@ -19,7 +19,13 @@ export default function Live() {
   const category = categories.find((c) => c.id === tv.categoryId);
   const portals = categories.filter((c) => !isVirtualFolder(c.id));
   const [selected, setSelected] = useState<TVChannel | null>(null);
-  const preview = workspace && category && selected ? selected : null;
+  const preview =
+    workspace &&
+    category &&
+    selected &&
+    !tv.prefs.hiddenItems.live.includes(selected.id)
+      ? selected
+      : null;
   const total = tv.summary?.sections.live?.total || 0;
   return (
     <section

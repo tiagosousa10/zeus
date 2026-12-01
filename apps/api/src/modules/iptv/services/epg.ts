@@ -293,17 +293,26 @@ export async function fetchGuide(
     mainUrl = u.href;
   }
   let main: GuideIndex = new Map();
+  let mainError: unknown;
   if (mainUrl)
     try {
       main = await fetchXmltv(mainUrl, now);
     } catch (error) {
       // Without extra guides a failing main guide is still an error.
       if (!extras.length) throw error;
+      mainError = error;
     }
   if (!extras.length || (!list.epgFillGaps && main.size)) return main;
-  const loaded = await Promise.all(
-    extras.map((url) => fetchXmltv(url, now).catch(() => new Map())),
-  );
+  // One at a time: each guide may be large, and parsing yields to requests.
+  const loaded: GuideIndex[] = [];
+  for (const url of extras)
+    try {
+      loaded.push(await fetchXmltv(url, now));
+    } catch {
+      // A broken extra guide never hides the others.
+    }
+  // Nothing loaded is an error, so an empty guide is not cached for an hour.
+  if (mainError && !loaded.length) throw mainError;
   return mergeGuides(main, loaded, list.epgFillGaps === true);
 }
 

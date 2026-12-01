@@ -118,6 +118,20 @@ test("extra guide sources stay private and are kept by reference", () => {
   const view = publicState({ iptv: stored }).iptv[0];
   assert.deepEqual(view.epgSources, ["epg.test/guia.xml.gz"]);
   assert.equal(maskedSource(secret), "epg.test/guia.xml.gz");
+  assert.equal(
+    maskedSource("https://p.test/ana/segredo/xmltv.xml"),
+    "p.test/…/xmltv.xml",
+    "credentials in the path stay hidden",
+  );
+  // Two sources with the same masked form keep their own URLs.
+  const twins = [
+    { ...stored[0], epgSources: [secret, secret.replace("ana", "rui")] },
+  ];
+  const twinsView = publicState({ iptv: twins }).iptv[0];
+  assert.deepEqual(
+    mergeLists(twins, [{ ...twinsView }])[0].epgSources,
+    twins[0].epgSources,
+  );
   const merged = mergeLists(stored, [
     {
       id: "l",

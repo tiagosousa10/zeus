@@ -10,6 +10,7 @@ import { tvAPI } from "../services/data";
 import { useTV } from "../hooks/state";
 import { EmptyState, Skeleton } from "../components/ui";
 import { toggleFavorite } from "../models/helpers";
+import { isVirtualFolder } from "../models/folders";
 import type { Programme } from "../models/types";
 import {
   civilDate,
@@ -28,7 +29,10 @@ const time = (n: number) =>
 export default function Guide() {
   const tv = useTV(),
     [day, setDay] = useState(dayKey(Date.now())),
-    [category, setCategory] = useState(tv.categoryId ?? ""),
+    // Favourites and Recent are not guide folders; "Só favoritos" covers the first.
+    [category, setCategory] = useState(
+      isVirtualFolder(tv.categoryId) ? "" : (tv.categoryId ?? ""),
+    ),
     [favorites, setFavorites] = useState(false),
     [page, setPage] = useState(0),
     [clock, setClock] = useState(Date.now()),

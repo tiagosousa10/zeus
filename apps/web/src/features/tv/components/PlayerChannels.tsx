@@ -44,6 +44,7 @@ export function PlayerChannels({ onClose }: { onClose: () => void }) {
       filter,
       q,
       page,
+      tv.prefs.liveSort,
       tv.visibility,
     ],
     enabled: !!category,
@@ -54,6 +55,10 @@ export function PlayerChannels({ onClose }: { onClose: () => void }) {
         tag: filter !== "Todos" && filter !== "Favoritos" ? filter : undefined,
         anchor:
           anchored && target.categoryId === category ? target.id : undefined,
+        sort:
+          tv.prefs.liveSort === "name" || tv.prefs.liveSort === "number"
+            ? tv.prefs.liveSort
+            : undefined,
       }),
   });
   const epg = useQuery({

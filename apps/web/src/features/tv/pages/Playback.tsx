@@ -90,6 +90,7 @@ function PlaybackView({
     [needsStart, setNeedsStart] = useState(false),
     [position, setPosition] = useState(0),
     [digits, setDigits] = useState(""),
+    [played, setPlayed] = useState(false),
     [mode, setMode] = useState<"full" | "mini" | "inline">(() =>
       tv.target?.inline ? "inline" : "full",
     ),
@@ -104,6 +105,7 @@ function PlaybackView({
     total = useRef(duration),
     saveRef = useRef<(element?: HTMLVideoElement | null) => void>(() => {});
   const failure = useRef<() => void>(() => {});
+  const recorded = useRef(false);
   const [recovery] = useState(
     () => new PlaybackRecovery(() => setAttempt((x) => x + 1)),
   );
@@ -114,6 +116,12 @@ function PlaybackView({
     hls,
     contentKey: `${listId}:${progressKey(target)}`,
   });
+  // Zapping follows the chosen order when it is stable; recent and most
+  // watched would reshuffle on every zap, so they zap in the list's order.
+  const zapSort =
+    tv.prefs.liveSort === "name" || tv.prefs.liveSort === "number"
+      ? tv.prefs.liveSort
+      : undefined;
   const dock = useQuery({
     queryKey: [
       "tv",
@@ -121,12 +129,14 @@ function PlaybackView({
       "dock",
       target.categoryId,
       target.id,
+      zapSort,
       tv.visibility,
     ],
     enabled: isLive && !!target.categoryId,
     queryFn: ({ signal }) =>
       tvAPI.page<TVChannel>(listId, "live", target.categoryId!, 0, signal, {
         anchor: target.id,
+        sort: zapSort,
       }),
   });
   const now = useQuery({
@@ -249,6 +259,7 @@ function PlaybackView({
       watchdog = setTimeout(fail, 20000);
     };
     const playing = () => {
+      setPlayed(true);
       if (disposed || failed) return;
       clearTimeout(watchdog);
       recovery.playing();
@@ -396,6 +407,7 @@ function PlaybackView({
           target.categoryId!,
           nextPage,
           requestLifetime.current?.signal,
+          { sort: zapSort },
         );
         // This view may have been replaced while fetching the adjacent page.
         if (!video.current) return;
@@ -478,16 +490,17 @@ function PlaybackView({
     setMode(tv.target.inline ? "inline" : "full");
   }, [tv.target, target, opener]);
   useEffect(() => {
-    if (!isLive) return;
+    // Counts once per channel view, after it really plays outside a preview.
+    if (!isLive || !played || mode === "inline" || recorded.current) return;
+    recorded.current = true;
     void tv
       .updatePrefs((old) => ({
         ...old,
         watched: recordWatched(old.watched, target.id, Date.now()),
       }))
       .catch(() => {});
-    // Once per channel view; the view remounts on every zap.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [played, mode]);
   const minimize = useCallback(() => {
     if (document.fullscreenElement)
       void document.exitFullscreen().catch(() => {});

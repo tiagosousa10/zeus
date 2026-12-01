@@ -49,11 +49,14 @@ export function mergeLists(previous: unknown, updates: unknown) {
     const previousList = old.find((l) => l.id === entry.id);
     const kept = z.array(z.string()).catch([]).parse(previousList?.epgSources);
     // The browser only sees masked addresses, so it keeps stored ones by index.
-    const epgSources = entry.epgSources?.map((source) => {
+    const epgSources = entry.epgSources?.map((source, index) => {
       if (/^https?:\/\//i.test(source)) return source;
+      // Same position first: two sources may share host and path.
       const existing = source.startsWith("#")
         ? kept[Number(source.slice(1))]
-        : kept.find((stored) => maskedSource(stored) === source);
+        : maskedSource(kept[index] ?? "") === source
+          ? kept[index]
+          : kept.find((stored) => maskedSource(stored) === source);
       if (!existing)
         throw new z.ZodError([
           {
@@ -80,7 +83,13 @@ export function mergeLists(previous: unknown, updates: unknown) {
 export function maskedSource(url: string) {
   try {
     const parsed = new URL(url);
-    return parsed.host + parsed.pathname;
+    // Some providers put credentials in the path: show only the file name.
+    const segments = parsed.pathname.split("/").filter(Boolean);
+    return (
+      parsed.host +
+      (segments.length > 1 ? "/…/" : "/") +
+      (segments.at(-1) ?? "")
+    );
   } catch {
     return "";
   }

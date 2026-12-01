@@ -217,7 +217,13 @@ export function LiveChannels({
               const channel = hidden;
               setHidden(null);
               void tv
-                .updatePrefs((p) => toggleHiddenItem(p, "live", channel.id))
+                .updatePrefs((p) => ({
+                  ...p,
+                  hiddenItems: {
+                    ...p.hiddenItems,
+                    live: p.hiddenItems.live.filter((id) => id !== channel.id),
+                  },
+                }))
                 .catch(() => {});
             }}
           >

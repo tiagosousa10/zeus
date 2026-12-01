@@ -69,7 +69,7 @@ function useTVState() {
     prefs.shownAdult,
     prefs.hiddenItems,
   ]);
-  const hiddenItems = prefs.hiddenItems;
+  const hiddenItems = JSON.stringify(prefs.hiddenItems);
   const summaryQuery = useQuery({
     queryKey: tvKeys.summary(
       listId,
@@ -110,10 +110,9 @@ function useTVState() {
   }, [folderVisibility]);
   // Hiding one channel only stops playback when it is the one playing.
   useEffect(() => {
+    const hidden = JSON.parse(hiddenItems) as TVListPrefs["hiddenItems"];
     setTarget((current) =>
-      current && hiddenItems[current.section].includes(current.id)
-        ? null
-        : current,
+      current && hidden[current.section].includes(current.id) ? null : current,
     );
   }, [hiddenItems]);
   useEffect(() => {

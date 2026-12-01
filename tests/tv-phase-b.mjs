@@ -1,6 +1,10 @@
 import { chromium, expect } from "@playwright/test";
 import assert from "node:assert/strict";
-import { mkdir } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import ffmpeg from "ffmpeg-static";
 import { tvFixture, startTVServer } from "./tv-fixture.mjs";
 
 const shots = "/tmp/zeus-tv-phase-b";
@@ -8,8 +12,56 @@ await mkdir(shots, { recursive: true });
 
 // Workspace preview, sort, hide/undo, hidden channels, the player channel
 // panel, the ten-day guide and extra guide sources.
+// A real stream, so channels only count as watched once they play.
+const mediaDir = await mkdtemp(join(tmpdir(), "zeus-tv-phase-b-"));
+execFileSync(ffmpeg, [
+  "-hide_banner",
+  "-loglevel",
+  "error",
+  "-f",
+  "lavfi",
+  "-i",
+  "testsrc=size=320x180:rate=10",
+  "-t",
+  "20",
+  "-c:v",
+  "libx264",
+  "-preset",
+  "ultrafast",
+  "-pix_fmt",
+  "yuv420p",
+  "-movflags",
+  "+faststart",
+  join(mediaDir, "file.mp4"),
+]);
+const media = await readFile(join(mediaDir, "file.mp4"));
+const serveMedia = (route) => {
+  const range = route
+    .request()
+    .headers()
+    .range?.match(/bytes=(\d+)-(\d*)/);
+  const start = range ? +range[1] : 0;
+  const end = range?.[2] ? +range[2] : media.length - 1;
+  return route
+    .fulfill({
+      status: range ? 206 : 200,
+      headers: {
+        "content-type": "video/mp4",
+        "accept-ranges": "bytes",
+        ...(range
+          ? { "content-range": `bytes ${start}-${end}/${media.length}` }
+          : {}),
+      },
+      body: media.subarray(start, end + 1),
+    })
+    .catch(() => {});
+};
 const server = await startTVServer(5196);
-const browser = await chromium.launch({ channel: "chrome", headless: true });
+const browser = await chromium.launch({
+  channel: "chrome",
+  headless: true,
+  args: ["--autoplay-policy=no-user-gesture-required"],
+});
 const errors = [];
 const prefs = (fixture) => fixture.getState().tv?.fixture ?? {};
 try {
@@ -21,7 +73,7 @@ try {
   await page.addInitScript(() =>
     localStorage.setItem("zeus-tv-live-layout", "workspace"),
   );
-  const fixture = await tvFixture(page);
+  const fixture = await tvFixture(page, { media: serveMedia });
   await page.goto("http://127.0.0.1:5196/tv#section=live&category=pt");
   await page.locator(".tv-channel-main").first().waitFor();
 
