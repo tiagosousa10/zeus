@@ -49,12 +49,28 @@ export interface PlaybackTarget {
   start?: number;
   /** Plays in the page's preview slot instead of full screen. */
   inline?: boolean;
+  /** Catch-up: a past programme of an archived channel (start ms, length s). */
+  catchup?: { start: number; duration: number; title: string };
+}
+export interface Recording {
+  id: string;
+  listId: string;
+  channelId: string;
+  channelName: string;
+  logo?: string;
+  title: string;
+  start: number;
+  end: number;
+  status: "scheduled" | "recording" | "completed" | "failed";
+  size: number;
+  error?: string;
 }
 export interface TVView {
   section: Section;
   categoryId?: string;
   detailId?: string;
   guide?: boolean;
+  recordings?: boolean;
 }
 export interface Programme {
   channel?: string;

@@ -1096,3 +1096,30 @@ button.zp-time:hover {
   margin: 0 -6px;
   padding: 0 6px;
 }
+
+.zp-badge--rewind {
+  color: #ffd27a;
+  background: #ffd27a14;
+  border-color: #ffd27a55;
+}
+.zp-badge--rec {
+  color: #ff8a80;
+  background: #ff5a4e17;
+  border-color: #ff5a4e55;
+}
+.zp-badge--rec::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ff5a4e;
+  margin-right: 6px;
+  vertical-align: 1px;
+  animation: zp-pulse 1.4s infinite;
+}
+@keyframes zp-pulse {
+  50% {
+    opacity: 0.3;
+  }
+}

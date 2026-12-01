@@ -33,6 +33,7 @@ export interface GuideGrid {
     logo?: string;
     number?: number;
     categoryId: string;
+    archiveDays?: number;
     programmes: Programme[];
   }[];
   total: number;

@@ -11,6 +11,12 @@ import { useTV } from "../hooks/state";
 import { EmptyState, Skeleton } from "../components/ui";
 import { toggleFavorite } from "../models/helpers";
 import { isVirtualFolder } from "../models/folders";
+import { catchupTarget, inArchive } from "../components/CatchupDialog";
+import {
+  RECORD_AFTER,
+  RECORD_BEFORE,
+  useRecordings,
+} from "../hooks/useRecordings";
 import type { Programme } from "../models/types";
 import {
   civilDate,
@@ -27,6 +33,7 @@ const time = (n: number) =>
     minute: "2-digit",
   });
 export default function Guide() {
+  const recordings = useRecordings();
   const tv = useTV(),
     [day, setDay] = useState(dayKey(Date.now())),
     // Favourites and Recent are not guide folders; "Só favoritos" covers the first.
@@ -319,6 +326,14 @@ export default function Guide() {
                   >
                     {c.logo && <img src={c.logo} alt="" />}
                     <strong>{c.name}</strong>
+                    {c.archiveDays ? (
+                      <small
+                        className="tv-guide-archive"
+                        title={`Ver de novo até ${c.archiveDays} dias`}
+                      >
+                        ↺ {c.archiveDays}d
+                      </small>
+                    ) : null}
                   </button>
                   <div
                     className="tv-guide-timeline"
@@ -360,6 +375,22 @@ export default function Guide() {
                           {time(p.start)} – {time(p.stop)}
                         </small>
                         <strong>{p.title}</strong>
+                        {inArchive(c, p, clock) && p.stop <= clock && (
+                          <span
+                            className="tv-guide-mark"
+                            aria-label="Disponível para rever"
+                          >
+                            ↺
+                          </span>
+                        )}
+                        {recordings.forProgramme(c.id, p) && (
+                          <span
+                            className="tv-guide-mark tv-guide-mark--rec"
+                            aria-label="Gravação agendada"
+                          >
+                            ●
+                          </span>
+                        )}
                         {p.start <= clock && p.stop > clock && (
                           <progress
                             value={clock - p.start}
@@ -455,6 +486,10 @@ function GuideInfo({
   };
   const previewing = tv.target?.id === channel.id && tv.target.inline;
   const favorite = tv.prefs.favorites.live.includes(channel.id);
+  const recordings = useRecordings();
+  const scheduled = recordings.forProgramme(channel.id, programme);
+  const future = programme.start > Date.now();
+  const archived = inArchive(channel, programme);
   const left = Math.max(0, Math.round((programme.stop - Date.now()) / 60000));
   return (
     <section className="tv-guide-info" aria-label="Programa seleccionado">
@@ -488,6 +523,51 @@ function GuideInfo({
               {previewing ? "▶ Ecrã inteiro" : "▶ Ver agora"}
             </button>
           )}
+          {archived && (
+            <button
+              className={onAir ? undefined : "tv-primary"}
+              onClick={() =>
+                tv.play(
+                  catchupTarget(
+                    { ...channel, archiveDays: channel.archiveDays! },
+                    programme,
+                  ),
+                )
+              }
+            >
+              ↺ Ver desde o início
+            </button>
+          )}
+          {(future || onAir) &&
+            (scheduled ? (
+              <button
+                className="tv-record is-on"
+                onClick={() => void recordings.stop(scheduled).catch(() => {})}
+              >
+                {scheduled.status === "recording"
+                  ? "■ Parar gravação"
+                  : "Cancelar gravação"}
+              </button>
+            ) : (
+              <button
+                className="tv-record"
+                onClick={() =>
+                  void recordings
+                    .record({
+                      listId: tv.listId,
+                      channelId: channel.id,
+                      channelName: channel.name,
+                      ...(channel.logo ? { logo: channel.logo } : {}),
+                      title: programme.title,
+                      start: programme.start - RECORD_BEFORE,
+                      end: programme.stop + RECORD_AFTER,
+                    })
+                    .catch(() => {})
+                }
+              >
+                ● Gravar
+              </button>
+            ))}
           <button
             aria-pressed={favorite}
             onClick={() =>
@@ -500,6 +580,7 @@ function GuideInfo({
           </button>
           <button onClick={onClose}>Fechar</button>
         </div>
+        {recordings.notice && <p role="status">{recordings.notice}</p>}
       </div>
     </section>
   );

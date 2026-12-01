@@ -24,6 +24,8 @@ import {
 import { useMemberState } from "../../../shared/hooks/session";
 import { recordWatched } from "../../../../../../packages/contracts/tv-preferences";
 import { PlayerChannels } from "../components/PlayerChannels";
+import { CatchupDialog, catchupTarget } from "../components/CatchupDialog";
+import { RECORD_AFTER, useRecordings } from "../hooks/useRecordings";
 import {
   PlayerChrome,
   PlayerError,
@@ -40,6 +42,23 @@ import { usePlayer } from "../../../shared/player/usePlayer";
 import { useTracks } from "../../../shared/player/useTracks";
 
 const CORNER_KEY = "zeus.player.miniCorner";
+const elapsed = (since: number) => {
+  const seconds = Math.max(0, Math.floor((Date.now() - since) / 1000));
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+};
+const dayName = (time: number) => {
+  const day = new Date(time);
+  day.setHours(0, 0, 0, 0);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const days = Math.round((today.getTime() - day.getTime()) / 86_400_000);
+  if (days === 0) return "Hoje";
+  if (days === 1) return "Ontem";
+  const weekday = day
+    .toLocaleDateString("pt-PT", { weekday: "short" })
+    .replace(".", "");
+  return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)} ${day.getDate()}`;
+};
 const clock = (value: number) =>
   new Date(value).toLocaleTimeString("pt-PT", {
     hour: "2-digit",
@@ -59,7 +78,11 @@ export default function Playback() {
     };
   }, []);
   return (
-    <PlaybackView key={`${tv.listId}:${progressKey(target)}`} opener={opener} />
+    <PlaybackView
+      // Live and each catch-up of the same channel are distinct sessions.
+      key={`${tv.listId}:${progressKey(target)}:${target.section === "live" ? (target.catchup?.start ?? "live") : ""}`}
+      opener={opener}
+    />
   );
 }
 function PlaybackView({
@@ -98,8 +121,12 @@ function PlaybackView({
       readStored<Corner>(CORNER_KEY, "br"),
     ),
     [duration, setDuration] = useState(
-      tv.prefs.progress[progressKey(target)]?.duration ?? 0,
-    );
+      (target.section === "live" ? target.catchup?.duration : undefined) ??
+        tv.prefs.progress[progressKey(target)]?.duration ??
+        0,
+    ),
+    [catchupOffset, setCatchupOffset] = useState(0),
+    [catchupOpen, setCatchupOpen] = useState(false);
   const session = useRef<PlaybackSession | null>(null),
     base = useRef(0),
     total = useRef(duration),
@@ -110,7 +137,10 @@ function PlaybackView({
     () => new PlaybackRecovery(() => setAttempt((x) => x + 1)),
   );
   useEffect(() => () => recovery.dispose(), [recovery]);
-  const isLive = target.section === "live";
+  // A channel either plays live or, with catch-up, a past programme from its archive.
+  const isChannel = target.section === "live";
+  const catchup = target.section === "live" ? target.catchup : undefined;
+  const isLive = isChannel && !catchup;
   const tracks = useTracks({
     video,
     hls,
@@ -132,7 +162,7 @@ function PlaybackView({
       zapSort,
       tv.visibility,
     ],
-    enabled: isLive && !!target.categoryId,
+    enabled: isChannel && !!target.categoryId,
     queryFn: ({ signal }) =>
       tvAPI.page<TVChannel>(listId, "live", target.categoryId!, 0, signal, {
         anchor: target.id,
@@ -141,7 +171,7 @@ function PlaybackView({
   });
   const now = useQuery({
     queryKey: ["tv", listId, "channel-guide", target.id, tv.visibility],
-    enabled: isLive,
+    enabled: isChannel,
     queryFn: ({ signal }) => {
       const from = Date.now() - 3600000;
       return tvAPI.channelGuide(
@@ -156,7 +186,7 @@ function PlaybackView({
   });
   const metadata = useQuery({
     queryKey: ["tv", listId, "play-metadata", target.section, target.id],
-    enabled: !isLive,
+    enabled: !isChannel,
     queryFn: ({ signal }) =>
       tvAPI.details(listId, target.section, target.id, signal),
   });
@@ -176,9 +206,9 @@ function PlaybackView({
   }, [metadata.data, target.episodeId]);
   saveRef.current = (element = video.current) => {
     const v = element;
-    if (!v || (!isLive && v.readyState === 0)) return;
+    if (!v || (!isChannel && v.readyState === 0)) return;
     const p = playbackPosition(v.currentTime, base.current);
-    if (isLive) {
+    if (isChannel) {
       void tv
         .updatePrefs((old) => ({ ...old, lastChannel: target.id }))
         .catch(() => {});
@@ -220,7 +250,7 @@ function PlaybackView({
       if (disposed || failed) return;
       failed = true;
       const useCompatibility =
-        isLive && !compatibility && session.current?.compatibilityAvailable;
+        isChannel && !compatibility && session.current?.compatibilityAvailable;
       startController.abort();
       clearTimeout(watchdog);
       setLoading(false);
@@ -239,7 +269,7 @@ function PlaybackView({
         setError("");
         setLoading(true);
         setCompatibility(true);
-      } else if (isLive && recovery.fail()) {
+      } else if (isChannel && recovery.fail()) {
         setRetrying(recovery.count);
         setError("");
       } else {
@@ -283,7 +313,19 @@ function PlaybackView({
     watchdog = setTimeout(fail, isLive ? 15000 : 25000);
     void serializeStart(async () => {
       if (disposed) return;
-      const s = await tvAPI.start(listId, target, startController.signal, {
+      // Seeking a catch-up asks the archive for a new starting point.
+      const request =
+        target.section === "live" && target.catchup && catchupOffset
+          ? {
+              ...target,
+              catchup: {
+                ...target.catchup,
+                start: target.catchup.start + catchupOffset * 1000,
+                duration: Math.max(60, target.catchup.duration - catchupOffset),
+              },
+            }
+          : target;
+      const s = await tvAPI.start(listId, request, startController.signal, {
         compatibility,
       });
       if (disposed || failed) {
@@ -293,8 +335,8 @@ function PlaybackView({
       session.current = s;
       if (!s.url.startsWith("/api/iptv/play/"))
         throw new Error("Endereço de reprodução inválido.");
-      const start = isLive ? 0 : resumePosition();
-      base.current = s.remux ? start : 0;
+      const start = isChannel ? 0 : resumePosition();
+      base.current = catchup ? catchupOffset : s.remux ? start : 0;
       const url = s.url + (s.remux && start ? `?t=${start}` : "");
       if (s.type === "hls") {
         const { default: Hls } = await import("hls.js");
@@ -321,7 +363,7 @@ function PlaybackView({
         if (disposed || failed) return;
         if (!m.isSupported())
           throw new Error("Este navegador não suporta este canal.");
-        const p = m.createPlayer({ type: "mpegts", isLive: true, url });
+        const p = m.createPlayer({ type: "mpegts", isLive: !catchup, url });
         destroy = () => {
           p.unload();
           p.detachMediaElement();
@@ -333,7 +375,7 @@ function PlaybackView({
         p.attachMediaElement(v);
         p.load();
       } else v.src = url;
-      if (!s.remux && !isLive && start)
+      if (!s.remux && !isChannel && start)
         v.addEventListener(
           "loadedmetadata",
           () => {
@@ -383,7 +425,17 @@ function PlaybackView({
         session.current = null;
       }
     };
-  }, [listId, attempt, compatibility, isLive, recovery, target]);
+  }, [
+    listId,
+    attempt,
+    compatibility,
+    isLive,
+    isChannel,
+    catchup,
+    catchupOffset,
+    recovery,
+    target,
+  ]);
 
   const playChannel = (channel: TVChannel) =>
     tv.play({
@@ -437,10 +489,25 @@ function PlaybackView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [digits]);
 
+  const catchupSeek = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(catchupSeek.current), []);
   const seek = (time: number) => {
     const v = video.current,
       s = session.current;
     if (!v || !s) return;
+    if (catchup) {
+      // Clicks close together become one new request to the archive.
+      setPosition(time);
+      clearTimeout(catchupSeek.current);
+      catchupSeek.current = setTimeout(
+        () =>
+          setCatchupOffset(
+            Math.max(0, Math.min(time, (catchup.duration ?? 60) - 30)),
+          ),
+        250,
+      );
+      return;
+    }
     if (s.remux) {
       v.pause();
       base.current = time;
@@ -492,6 +559,7 @@ function PlaybackView({
   useEffect(() => {
     // Counts once per channel view, after it really plays outside a preview.
     if (!isLive || !played || mode === "inline" || recorded.current) return;
+    // Catch-up does not count as watching the channel live.
     recorded.current = true;
     void tv
       .updatePrefs((old) => ({
@@ -512,9 +580,40 @@ function PlaybackView({
       (p) => p.start <= Date.now() && p.stop > Date.now(),
     ),
     nextProgramme = now.data?.find((p) => p.start > Date.now());
-  const logo = isLive
+  const channel = isChannel
+    ? dock.data?.items.find((c) => c.id === target.id)
+    : undefined;
+  const logo = isChannel
     ? dock.data?.items.find((c) => c.id === target.id)?.logo
     : undefined;
+  const recordings = useRecordings();
+  const liveRecording = isLive ? recordings.active(target.id) : undefined;
+  const toggleRecording = () => {
+    if (liveRecording) {
+      void recordings.stop(liveRecording).catch(() => {});
+      return;
+    }
+    const now = Date.now();
+    void recordings
+      .record({
+        listId,
+        channelId: target.id,
+        channelName: target.title || "Canal",
+        ...(logo ? { logo } : {}),
+        title: programme?.title || target.title || "Gravação",
+        start: now,
+        // Until the programme ends, or two hours without a guide.
+        end: programme ? programme.stop + RECORD_AFTER : now + 2 * 3600_000,
+      })
+      .catch(() => {});
+  };
+  const { notice, clearNotice } = recordings;
+  useEffect(() => {
+    if (!notice) return;
+    flashRef.current(notice);
+    clearNotice();
+  }, [notice, clearNotice]);
+  const flashRef = useRef<(text: string) => void>(() => {});
   const player = usePlayer({
     video,
     host: root,
@@ -537,24 +636,27 @@ function PlaybackView({
       artwork: logo,
     },
   });
+  flashRef.current = player.flash;
   const typedChannel = digits
     ? dock.data?.items[channelFromDigits(digits, dock.data?.items ?? [])]
     : undefined;
-  const programmeLine = isLive
-    ? [
-        programme &&
-          `${programme.title} · ${clock(programme.start)}–${clock(programme.stop)}`,
-        nextProgramme && `A seguir: ${nextProgramme.title}`,
-        !programme &&
-          (now.isPending
-            ? "A carregar guia…"
-            : now.error
-              ? "Guia indisponível"
-              : "Sem guia"),
-      ]
-        .filter(Boolean)
-        .join(" · ")
-    : undefined;
+  const programmeLine = catchup
+    ? `${catchup.title} · ${dayName(catchup.start)} ${clock(catchup.start)} · desde o início`
+    : isLive
+      ? [
+          programme &&
+            `${programme.title} · ${clock(programme.start)}–${clock(programme.stop)}`,
+          nextProgramme && `A seguir: ${nextProgramme.title}`,
+          !programme &&
+            (now.isPending
+              ? "A carregar guia…"
+              : now.error
+                ? "Guia indisponível"
+                : "Sem guia"),
+        ]
+          .filter(Boolean)
+          .join(" · ")
+      : undefined;
 
   // Rendered outside .tv-app so the module's global button styles do not leak in.
   return (
@@ -570,7 +672,7 @@ function PlaybackView({
           title={target.title || "Reprodução"}
           subtitle={programmeLine}
           leading={
-            isLive && (
+            isChannel && (
               <span className="zp-logo" aria-hidden="true">
                 {logo ? (
                   <img src={logo} alt="" />
@@ -581,7 +683,20 @@ function PlaybackView({
             )
           }
           badges={
-            isLive && <span className="zp-badge zp-badge--live">Em direto</span>
+            catchup ? (
+              <span className="zp-badge zp-badge--rewind">↺ A rever</span>
+            ) : (
+              isLive && (
+                <>
+                  <span className="zp-badge zp-badge--live">Em direto</span>
+                  {liveRecording && (
+                    <span className="zp-badge zp-badge--rec">
+                      A gravar · {elapsed(liveRecording.start)}
+                    </span>
+                  )}
+                </>
+              )
+            )
           }
           onBack={minimize}
           backLabel="Voltar (continua a tocar)"
@@ -602,27 +717,79 @@ function PlaybackView({
               : undefined
           }
           actions={
-            isLive && (
-              <>
-                <button
-                  className="zp-ib"
-                  aria-label="Guia do canal"
-                  title="Guia do canal"
-                  onClick={() => setGuideOpen(true)}
-                >
-                  <Icon name="clock" />
-                </button>
-                <button
-                  className={`zp-ib ${channelsOpen ? "is-on" : ""}`}
-                  aria-label="Canais"
-                  title="Canais (Enter)"
-                  aria-expanded={channelsOpen}
-                  aria-controls="tv-player-channels"
-                  onClick={() => setChannelsOpen((open) => !open)}
-                >
-                  <Icon name="list" />
-                </button>
-              </>
+            catchup ? (
+              <button
+                className="zp-pill"
+                onClick={() =>
+                  tv.play({
+                    section: "live",
+                    id: target.id,
+                    title: target.title,
+                    categoryId: target.categoryId,
+                  })
+                }
+              >
+                ● Voltar ao direto
+              </button>
+            ) : (
+              isLive && (
+                <>
+                  <button
+                    className={`zp-ib zp-ib--rec ${liveRecording ? "is-on" : ""}`}
+                    aria-label={liveRecording ? "Parar gravação" : "Gravar"}
+                    aria-pressed={!!liveRecording}
+                    title={liveRecording ? "Parar gravação" : "Gravar"}
+                    onClick={toggleRecording}
+                  >
+                    <Icon name="record" />
+                  </button>
+                  {channel?.archiveDays && programme && (
+                    <button
+                      className="zp-ib"
+                      aria-label="Ver desde o início"
+                      title="Ver desde o início"
+                      onClick={() =>
+                        tv.play(
+                          catchupTarget(
+                            { ...channel, archiveDays: channel.archiveDays! },
+                            programme,
+                          ),
+                        )
+                      }
+                    >
+                      <Icon name="restart" />
+                    </button>
+                  )}
+                  {channel?.archiveDays && (
+                    <button
+                      className="zp-ib"
+                      aria-label="Ver de novo"
+                      title="Ver de novo"
+                      onClick={() => setCatchupOpen(true)}
+                    >
+                      <Icon name="rewind" />
+                    </button>
+                  )}
+                  <button
+                    className="zp-ib"
+                    aria-label="Guia do canal"
+                    title="Guia do canal"
+                    onClick={() => setGuideOpen(true)}
+                  >
+                    <Icon name="clock" />
+                  </button>
+                  <button
+                    className={`zp-ib ${channelsOpen ? "is-on" : ""}`}
+                    aria-label="Canais"
+                    title="Canais (Enter)"
+                    aria-expanded={channelsOpen}
+                    aria-controls="tv-player-channels"
+                    onClick={() => setChannelsOpen((open) => !open)}
+                  >
+                    <Icon name="list" />
+                  </button>
+                </>
+              )
             )
           }
           info={() => [
@@ -683,7 +850,7 @@ function PlaybackView({
                   </small>
                 </div>
               )}
-              {isLive && channelsOpen && (
+              {isChannel && channelsOpen && (
                 <PlayerChannels onClose={() => setChannelsOpen(false)} />
               )}
             </>
@@ -712,6 +879,12 @@ function PlaybackView({
           />
         </PlayerChrome>,
         mount,
+      )}
+      {catchupOpen && channel?.archiveDays && (
+        <CatchupDialog
+          channel={{ ...channel, archiveDays: channel.archiveDays }}
+          onClose={() => setCatchupOpen(false)}
+        />
       )}
       {guideOpen && (
         <Modal

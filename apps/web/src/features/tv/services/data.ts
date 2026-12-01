@@ -2,6 +2,7 @@ import type {
   PlaybackTarget,
   TVMovieDetail,
   TVSeriesDetail,
+  Recording,
 } from "../models/types";
 import type { PlaybackSession } from "../models/playback-helpers";
 import type { GuideGrid } from "../models/guide-helpers";
@@ -97,6 +98,14 @@ export const tvAPI = {
           ? { compatibility: true }
           : {}),
         ...(target.episodeId ? { episodeId: target.episodeId } : {}),
+        ...(target.section === "live" && target.catchup
+          ? {
+              catchup: {
+                start: target.catchup.start,
+                duration: target.catchup.duration,
+              },
+            }
+          : {}),
       }),
     }),
   stop: (token: string) =>
@@ -136,6 +145,27 @@ export const tvAPI = {
       listPath(id) + "/epg/coverage",
       { signal },
     ),
+  recordings: (signal?: AbortSignal) =>
+    api<Recording[]>("/recordings", { signal }),
+  record: (input: {
+    listId: string;
+    channelId: string;
+    channelName: string;
+    logo?: string;
+    title: string;
+    start: number;
+    end: number;
+  }) =>
+    api<{ recording: Recording; warning?: string }>("/recordings", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+  stopRecording: (id: string) =>
+    api(`/recordings/${encodeURIComponent(id)}/stop`, { method: "POST" }),
+  deleteRecording: (id: string) =>
+    api(`/recordings/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  recordingFile: (id: string) =>
+    `/api/recordings/${encodeURIComponent(id)}/file`,
   search: (id: string, signal?: AbortSignal) =>
     api<SearchEntry[]>(listPath(id) + "/search-index", { signal }),
   now: (id: string, c: string, signal?: AbortSignal) =>

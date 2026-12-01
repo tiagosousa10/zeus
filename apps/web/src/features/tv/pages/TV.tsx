@@ -9,6 +9,7 @@ import Details from "./Details";
 import Search from "./Search";
 import Folders from "./Folders";
 import Lists from "./Lists";
+import Recordings from "./Recordings";
 import { EmptyState, Skeleton } from "../components/ui";
 import { sectionNames } from "../models/helpers";
 import "../styles/tv.css";
@@ -50,7 +51,7 @@ export function TVApp({ modules = {} }: { modules?: TVModules }) {
         {modules.guide && tv.section === "live" && !tv.view.detailId && (
           <div className="tv-toolbar tv-view-switch">
             <button
-              aria-pressed={!tv.view.guide}
+              aria-pressed={!tv.view.guide && !tv.view.recordings}
               onClick={() => tv.navigate({ section: "live" })}
             >
               Portais
@@ -60,6 +61,12 @@ export function TVApp({ modules = {} }: { modules?: TVModules }) {
               onClick={() => tv.navigate({ section: "live", guide: true })}
             >
               Guia
+            </button>
+            <button
+              aria-pressed={!!tv.view.recordings}
+              onClick={() => tv.navigate({ section: "live", recordings: true })}
+            >
+              Gravações
             </button>
           </div>
         )}
@@ -96,6 +103,8 @@ export function TVApp({ modules = {} }: { modules?: TVModules }) {
           </EmptyState>
         ) : tv.view.detailId && modules.detail ? (
           modules.detail
+        ) : tv.view.recordings && modules.guide ? (
+          <Recordings />
         ) : tv.view.guide && modules.guide ? (
           modules.guide
         ) : tv.section === "live" ? (
