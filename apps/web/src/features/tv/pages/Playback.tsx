@@ -3,6 +3,7 @@ import {
   useCallback,
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -21,6 +22,8 @@ import {
   type PlaybackSession,
 } from "../models/playback-helpers";
 import { useMemberState } from "../../../shared/hooks/session";
+import { recordWatched } from "../../../../../../packages/contracts/tv-preferences";
+import { PlayerChannels } from "../components/PlayerChannels";
 import {
   PlayerChrome,
   PlayerError,
@@ -85,10 +88,11 @@ function PlaybackView({
     [channelsOpen, setChannelsOpen] = useState(false),
     [guideOpen, setGuideOpen] = useState(false),
     [needsStart, setNeedsStart] = useState(false),
-    [page, setPage] = useState<number | null>(null),
     [position, setPosition] = useState(0),
     [digits, setDigits] = useState(""),
-    [mini, setMini] = useState(false),
+    [mode, setMode] = useState<"full" | "mini" | "inline">(() =>
+      tv.target?.inline ? "inline" : "full",
+    ),
     [corner, setCorner] = useState<Corner>(() =>
       readStored<Corner>(CORNER_KEY, "br"),
     ),
@@ -117,19 +121,13 @@ function PlaybackView({
       "dock",
       target.categoryId,
       target.id,
-      page,
       tv.visibility,
     ],
     enabled: isLive && !!target.categoryId,
     queryFn: ({ signal }) =>
-      tvAPI.page<TVChannel>(
-        listId,
-        "live",
-        target.categoryId!,
-        page ?? 0,
-        signal,
-        page === null ? { anchor: target.id } : {},
-      ),
+      tvAPI.page<TVChannel>(listId, "live", target.categoryId!, 0, signal, {
+        anchor: target.id,
+      }),
   });
   const now = useQuery({
     queryKey: ["tv", listId, "channel-guide", target.id, tv.visibility],
@@ -440,12 +438,31 @@ function PlaybackView({
     } else v.currentTime = time;
     setPosition(time);
   };
-  // The full player covers the page; the mini player gives it back.
+  const mini = mode !== "full";
+  // A preview whose slot left the page (another view) carries on as mini player.
+  // The short wait lets a slot mounted in the same render register first.
+  const slot = tv.previewSlot;
   useEffect(() => {
-    if (mini) {
-      opener.current?.focus({ preventScroll: true });
-      return;
-    }
+    if (mode !== "inline" || slot) return;
+    const timer = setTimeout(() => setMode("mini"), 50);
+    return () => clearTimeout(timer);
+  }, [mode, slot]);
+  // One stable element is moved between <body> and the preview slot, so the
+  // video keeps playing instead of being remounted by a new portal container.
+  const [mount] = useState(() => {
+    const element = document.createElement("div");
+    element.className = "tv-player-mount";
+    return element;
+  });
+  useLayoutEffect(() => {
+    const parent = mode === "inline" && slot ? slot : document.body;
+    if (mount.parentNode !== parent) parent.appendChild(mount);
+  }, [mode, slot, mount]);
+  useLayoutEffect(() => () => mount.remove(), [mount]);
+  // The full player covers the page; mini and preview give it back.
+  useEffect(() => {
+    if (mode === "mini") opener.current?.focus({ preventScroll: true });
+    if (mode !== "full") return;
     const page = document.querySelector(".tv-app");
     const unlock = lockDocumentScroll();
     page?.setAttribute("inert", "");
@@ -453,17 +470,28 @@ function PlaybackView({
       unlock();
       page?.removeAttribute("inert");
     };
-  }, [mini, opener]);
+  }, [mode, opener]);
   // Playing the same content again from the page reopens the full player.
   useEffect(() => {
     if (!tv.target || tv.target === target) return;
     opener.current = document.activeElement as HTMLElement | null;
-    setMini(false);
+    setMode(tv.target.inline ? "inline" : "full");
   }, [tv.target, target, opener]);
+  useEffect(() => {
+    if (!isLive) return;
+    void tv
+      .updatePrefs((old) => ({
+        ...old,
+        watched: recordWatched(old.watched, target.id, Date.now()),
+      }))
+      .catch(() => {});
+    // Once per channel view; the view remounts on every zap.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const minimize = useCallback(() => {
     if (document.fullscreenElement)
       void document.exitFullscreen().catch(() => {});
-    if (settings.miniPlayer) setMini(true);
+    if (settings.miniPlayer) setMode("mini");
     else tv.stop();
   }, [settings.miniPlayer, tv]);
 
@@ -554,7 +582,8 @@ function PlaybackView({
                     setCorner(value);
                     writeStored(CORNER_KEY, value);
                   },
-                  onExpand: () => setMini(false),
+                  inline: mode === "inline",
+                  onExpand: () => setMode("full"),
                   onClose: tv.stop,
                 }
               : undefined
@@ -642,63 +671,7 @@ function PlaybackView({
                 </div>
               )}
               {isLive && channelsOpen && (
-                <section
-                  id="tv-player-channels"
-                  className="zp-side zp-ui tv-channel-dock"
-                  aria-label="Canais"
-                >
-                  <header className="zp-side__head">
-                    <h2>Canais</h2>
-                    <button
-                      className="zp-ib zp-ib--sm"
-                      aria-label="Fechar canais"
-                      onClick={() => setChannelsOpen(false)}
-                    >
-                      <Icon name="close" />
-                    </button>
-                  </header>
-                  <ol className="zp-channels">
-                    {dock.data?.items.map((c, index) => (
-                      <li key={c.id}>
-                        <button
-                          aria-pressed={c.id === target.id}
-                          onClick={() => playChannel(c)}
-                        >
-                          <span className="zp-channels__n">
-                            {c.number ??
-                              (dock.data?.page ?? 0) * 48 + index + 1}
-                          </span>
-                          <span className="zp-logo">
-                            {c.logo ? (
-                              <img src={c.logo} alt="" />
-                            ) : (
-                              c.name.slice(0, 2).toUpperCase()
-                            )}
-                          </span>
-                          <strong>{c.name}</strong>
-                        </button>
-                      </li>
-                    ))}
-                  </ol>
-                  {dock.data && dock.data.total > 48 && (
-                    <div className="zp-row zp-channels__pages">
-                      <button
-                        className="zp-pill"
-                        disabled={!dock.data?.page}
-                        onClick={() => setPage((dock.data?.page ?? 0) - 1)}
-                      >
-                        Anteriores
-                      </button>
-                      <button
-                        className="zp-pill"
-                        disabled={(dock.data.page + 1) * 48 >= dock.data.total}
-                        onClick={() => setPage((dock.data?.page ?? 0) + 1)}
-                      >
-                        Mais canais
-                      </button>
-                    </div>
-                  )}
-                </section>
+                <PlayerChannels onClose={() => setChannelsOpen(false)} />
               )}
             </>
           }
@@ -725,7 +698,7 @@ function PlaybackView({
             }}
           />
         </PlayerChrome>,
-        document.body,
+        mount,
       )}
       {guideOpen && (
         <Modal

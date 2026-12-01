@@ -53,6 +53,7 @@ function useTVState() {
     ),
     [view, setView] = useState<TVView>(() => decodeView(location.hash)),
     [target, setTarget] = useState<PlaybackTarget | null>(null),
+    [previewSlot, setPreviewSlot] = useState<HTMLElement | null>(null),
     [modal, setModal] = useState<"search" | "folders" | "lists" | null>(null),
     [error, setError] = useState(""),
     [searchInFolder, setSearchInFolder] = useState(false);
@@ -62,7 +63,13 @@ function useTVState() {
   const prefs = listId
     ? prefsFor({ tv: member.state.tv }, listId)
     : defaultPrefs();
-  const visibility = JSON.stringify([prefs.hidden, prefs.shownAdult]);
+  const folderVisibility = JSON.stringify([prefs.hidden, prefs.shownAdult]);
+  const visibility = JSON.stringify([
+    prefs.hidden,
+    prefs.shownAdult,
+    prefs.hiddenItems,
+  ]);
+  const hiddenItems = prefs.hiddenItems;
   const summaryQuery = useQuery({
     queryKey: tvKeys.summary(
       listId,
@@ -100,7 +107,15 @@ function useTVState() {
   }, [listId]);
   useEffect(() => {
     setTarget(null);
-  }, [visibility]);
+  }, [folderVisibility]);
+  // Hiding one channel only stops playback when it is the one playing.
+  useEffect(() => {
+    setTarget((current) =>
+      current && hiddenItems[current.section].includes(current.id)
+        ? null
+        : current,
+    );
+  }, [hiddenItems]);
   useEffect(() => {
     const sections = summaryQuery.data?.sections;
     if (sections && !sections[view.section]) {
@@ -197,7 +212,11 @@ function useTVState() {
       setView({ section: "live" });
     },
     target,
-    play: (t: PlaybackTarget) => setTarget(t),
+    play: (t: PlaybackTarget) => setTarget({ ...t, inline: false }),
+    /** Plays inside the page's preview slot (Workspace and Guide). */
+    preview: (t: PlaybackTarget) => setTarget({ ...t, inline: true }),
+    previewSlot,
+    setPreviewSlot,
     stop: () => setTarget(null),
     openDetail: (section: Section, id: string) =>
       navigate({ section, detailId: id }),

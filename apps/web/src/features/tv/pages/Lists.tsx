@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useTV } from "../hooks/state";
 import { Modal } from "../components/ui";
+import { GuideSources } from "../components/GuideSources";
 import type { IPTVList, IPTVListUpdate } from "../models/types";
 export default function Lists() {
   const tv = useTV(),
@@ -9,6 +10,8 @@ export default function Lists() {
     [busy, setBusy] = useState(false),
     [refreshing, setRefreshing] = useState<string | null>(null),
     [success, setSuccess] = useState(""),
+    [sources, setSources] = useState<string[]>([]),
+    [fillGaps, setFillGaps] = useState(false),
     [error, setError] = useState("");
   async function run(fn: () => Promise<unknown>) {
     setBusy(true);
@@ -38,6 +41,9 @@ export default function Lists() {
     setSuccess("");
     setEditing(list);
     setKind(list?.type || "xtream");
+    // Stored guides are referenced by position; their URLs never reach the browser.
+    setSources(list?.epgSources?.map((_, i) => `#${i}`) ?? []);
+    setFillGaps(list?.epgFillGaps ?? false);
   }
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -62,6 +68,8 @@ export default function Lists() {
           ? { password: String(data.get("password")) }
           : {}),
         ...(data.get("clearEpg") ? { epgUrl: "" } : epg ? { epgUrl: epg } : {}),
+        epgSources: sources,
+        epgFillGaps: fillGaps,
       };
       await tv.saveLists((lists) =>
         editing
@@ -220,6 +228,14 @@ export default function Lists() {
               <input type="checkbox" name="clearEpg" /> Remover guia EPG
             </label>
           )}
+          <GuideSources
+            listId={editing?.id}
+            stored={editing?.epgSources ?? []}
+            sources={sources}
+            onChange={setSources}
+            fillGaps={fillGaps}
+            onFillGaps={setFillGaps}
+          />
           <div className="tv-toolbar">
             <button type="submit" className="tv-primary" disabled={busy}>
               {busy && !refreshing ? "A guardar…" : "Guardar lista"}

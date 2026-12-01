@@ -1,30 +1,60 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTV } from "../hooks/state";
 import { tvAPI, tvKeys } from "../services/data";
 import type { CategoryView, TVChannel } from "../models/types";
 import type { LiveLayout } from "../models/live-layout";
 import { ChannelCard, EmptyState, Skeleton } from "./ui";
+import { toggleFavorite, toggleHiddenItem } from "../models/helpers";
+import {
+  LIVE_SORTS,
+  type LiveSort,
+} from "../../../../../../packages/contracts/tv-preferences";
+const SORT_NAMES: Record<LiveSort, string> = {
+  default: "Padrão da lista",
+  name: "Nome",
+  number: "Número",
+  recent: "Vistos recentemente",
+  popular: "Mais vistos",
+};
 export function LiveChannels({
   category,
   layout,
+  selected,
+  onSelect,
 }: {
   category: CategoryView;
   layout: LiveLayout;
+  /** Workspace: the first click selects (preview), the second plays. */
+  selected?: string;
+  onSelect?: (channel: TVChannel) => void;
 }) {
   const tv = useTV();
   const [page, setPage] = useState(0),
-    [filter, setFilter] = useState("Todos");
+    [filter, setFilter] = useState("Todos"),
+    [hidden, setHidden] = useState<TVChannel | null>(null);
+  const sort = tv.prefs.liveSort ?? "default";
+  useEffect(() => {
+    if (!hidden) return;
+    const timer = setTimeout(() => setHidden(null), 6000);
+    return () => clearTimeout(timer);
+  }, [hidden]);
+  const hide = (channel: TVChannel) =>
+    void tv
+      .updatePrefs((p) => toggleHiddenItem(p, "live", channel.id))
+      .then(() => setHidden(channel))
+      .catch(() => {});
   const query = useQuery({
     queryKey: tvKeys.page(
       tv.listId,
       "live",
       category.id,
       page,
-      tv.visibility + "|" + filter,
+      tv.visibility + "|" + filter + "|" + sort,
     ),
     queryFn: ({ signal }) =>
       tvAPI.page<TVChannel>(tv.listId, "live", category.id, page, signal, {
+        sort,
         favorites: filter === "Favoritos",
         tag: filter !== "Todos" && filter !== "Favoritos" ? filter : undefined,
       }),
@@ -66,6 +96,26 @@ export function LiveChannels({
             {tag}
           </button>
         ))}
+        <label className="tv-sort">
+          <span>Ordenar</span>
+          <select
+            aria-label="Ordenar canais"
+            value={sort}
+            onChange={(e) => {
+              const next = e.target.value as LiveSort;
+              setPage(0);
+              void tv
+                .updatePrefs((p) => ({ ...p, liveSort: next }))
+                .catch(() => {});
+            }}
+          >
+            {LIVE_SORTS.map((value) => (
+              <option key={value} value={value}>
+                {SORT_NAMES[value]}
+              </option>
+            ))}
+          </select>
+        </label>
         <button onClick={tv.openFolders}>⚙ Pastas</button>
       </div>
       {query.isPending ? (
@@ -118,36 +168,37 @@ export function LiveChannels({
             ]?.focus();
           }}
         >
-          {items.map((channel) => (
-            <ChannelCard
-              key={channel.id}
-              channel={channel}
-              layout={layout === "cards" ? "card" : "row"}
-              {...epg.data?.[channel.id]}
-              favorite={tv.prefs.favorites.live.includes(channel.id)}
-              onPlay={() =>
-                tv.play({
-                  section: "live",
-                  id: channel.id,
-                  title: channel.name,
-                  categoryId: category.id,
-                })
-              }
-              onFavorite={() =>
-                void tv
-                  .updatePrefs((p) => ({
-                    ...p,
-                    favorites: {
-                      ...p.favorites,
-                      live: p.favorites.live.includes(channel.id)
-                        ? p.favorites.live.filter((id) => id !== channel.id)
-                        : [...p.favorites.live, channel.id],
-                    },
-                  }))
-                  .catch(() => {})
-              }
-            />
-          ))}
+          {items.map((channel, index) => {
+            const target = {
+              section: "live" as const,
+              id: channel.id,
+              title: channel.name,
+              categoryId: channel.categoryId,
+            };
+            return (
+              <ChannelCard
+                key={channel.id}
+                channel={channel}
+                number={channel.number ?? page * 48 + index + 1}
+                layout={layout === "cards" ? "card" : "row"}
+                {...epg.data?.[channel.id]}
+                favorite={tv.prefs.favorites.live.includes(channel.id)}
+                selected={selected === channel.id}
+                onPlay={() =>
+                  onSelect && selected !== channel.id
+                    ? onSelect(channel)
+                    : tv.play(target)
+                }
+                onOpen={onSelect ? () => tv.play(target) : undefined}
+                onFavorite={() =>
+                  void tv
+                    .updatePrefs((p) => toggleFavorite(p, "live", channel.id))
+                    .catch(() => {})
+                }
+                onHide={() => hide(channel)}
+              />
+            );
+          })}
         </div>
       ) : (
         <EmptyState title="Sem canais neste filtro" />
@@ -157,6 +208,22 @@ export function LiveChannels({
           Não foi possível carregar o guia.{" "}
           <button onClick={() => void epg.refetch()}>Tentar de novo</button>
         </p>
+      )}
+      {hidden && (
+        <div className="tv-toast" role="status">
+          {hidden.name} escondido. Repõe em Gerir pastas → Canais escondidos.
+          <button
+            onClick={() => {
+              const channel = hidden;
+              setHidden(null);
+              void tv
+                .updatePrefs((p) => toggleHiddenItem(p, "live", channel.id))
+                .catch(() => {});
+            }}
+          >
+            Anular
+          </button>
+        </div>
       )}
       <div className="tv-pagination">
         <button disabled={page === 0} onClick={() => setPage((p) => p - 1)}>

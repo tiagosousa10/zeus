@@ -1,8 +1,11 @@
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { tvAPI } from "../services/data";
 import { useTV } from "../hooks/state";
 import { Modal, Outline } from "../components/ui";
 import {
   sectionNames,
+  toggleHiddenItem,
   togglePinned,
   toggleVisibility,
 } from "../models/helpers";
@@ -10,9 +13,16 @@ import type { Section } from "../models/types";
 export default function Folders() {
   const tv = useTV(),
     [section, setSection] = useState<Section>(tv.section),
+    [hiddenTab, setHiddenTab] = useState(false),
     [drag, setDrag] = useState<string | null>(null),
     [error, setError] = useState("");
   const categories = tv.summary?.sections[section]?.categories || [];
+  const hiddenCount = tv.prefs.hiddenItems.live.length;
+  const hidden = useQuery({
+    queryKey: ["tv", tv.listId, "hidden-items", tv.visibility],
+    enabled: hiddenTab,
+    queryFn: ({ signal }) => tvAPI.hidden(tv.listId, "live", signal),
+  });
   async function change(fn: Parameters<typeof tv.updatePrefs>[0]) {
     try {
       await tv.updatePrefs(fn);
@@ -45,14 +55,71 @@ export default function Folders() {
           .map((s) => (
             <button
               key={s}
-              aria-pressed={section === s}
-              onClick={() => setSection(s)}
+              aria-pressed={!hiddenTab && section === s}
+              onClick={() => {
+                setHiddenTab(false);
+                setSection(s);
+              }}
             >
               {sectionNames[s]}
             </button>
           ))}
+        <button aria-pressed={hiddenTab} onClick={() => setHiddenTab(true)}>
+          Canais escondidos · {hiddenCount}
+        </button>
       </div>
-      <div className="tv-folder-list">
+      {hiddenTab && (
+        <div className="tv-folder-list">
+          {hidden.isPending ? (
+            <p role="status">A carregar…</p>
+          ) : hidden.error ? (
+            <p role="alert">
+              Não foi possível carregar os canais escondidos.{" "}
+              <button onClick={() => void hidden.refetch()}>
+                Tentar de novo
+              </button>
+            </p>
+          ) : !hidden.data?.length ? (
+            <p>Não tens canais escondidos.</p>
+          ) : (
+            <>
+              {hidden.data.map((item) => (
+                <article className="tv-folder" key={item.id}>
+                  <span className="tv-logo">
+                    {item.logo ? (
+                      <img src={item.logo} alt="" />
+                    ) : (
+                      item.name.slice(0, 3)
+                    )}
+                  </span>
+                  <div>
+                    <strong>{item.name}</strong>
+                    <small>{item.category}</small>
+                  </div>
+                  <button
+                    onClick={() =>
+                      void change((p) => toggleHiddenItem(p, "live", item.id))
+                    }
+                  >
+                    Mostrar
+                  </button>
+                </article>
+              ))}
+              <button
+                onClick={() =>
+                  void change((p) => ({
+                    ...p,
+                    hiddenItems: { ...p.hiddenItems, live: [] },
+                  }))
+                }
+              >
+                Mostrar todos
+              </button>
+            </>
+          )}
+        </div>
+      )}
+      <div className="tv-folder-list" hidden={hiddenTab}>
         {categories.map((c, i) => (
           <article
             className="tv-folder"

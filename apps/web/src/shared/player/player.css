@@ -1009,3 +1009,90 @@ button.zp-time:hover {
 .zp--mini .zp-loading p {
   display: none;
 }
+
+/* Preview: the mini player filling a slot on the page. */
+.zp--mini.zp--inline {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  aspect-ratio: auto;
+  z-index: 1;
+  border-radius: inherit;
+  box-shadow: none;
+}
+
+.zp-field {
+  width: 100%;
+  margin-bottom: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--zp-line);
+  background: #ffffff0a;
+  color: var(--zp-ink);
+  font: inherit;
+  font-size: 13px;
+}
+.zp-chips button[aria-pressed="true"] {
+  background: var(--zp-accent);
+  color: var(--zp-on-accent);
+  border-color: var(--zp-accent) !important;
+  font-weight: 650;
+}
+.zp-channels li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.zp-channels li > button:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.zp-channels__t {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+.zp-channels__t small {
+  font-size: 12px;
+  color: var(--zp-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.zp-channels__bar {
+  display: block;
+  height: 3px;
+  width: 70%;
+  border-radius: 3px;
+  background: #ffffff1f;
+  overflow: hidden;
+  margin-top: 3px;
+}
+.zp-channels__bar i {
+  display: block;
+  height: 100%;
+  background: var(--zp-accent);
+}
+.zp-star {
+  color: var(--zp-mute);
+  font-size: 16px;
+}
+.zp-star.is-on {
+  color: var(--zp-accent);
+}
+.zp-channels__pages small {
+  font-size: 12px;
+  color: var(--zp-mute);
+}
+.zp-side {
+  display: flex;
+  flex-direction: column;
+}
+.zp-side .zp-channels {
+  overflow: auto;
+  flex: 1;
+  margin: 0 -6px;
+  padding: 0 6px;
+}

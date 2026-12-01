@@ -187,6 +187,10 @@ export function ChannelCard({
   favorite,
   onPlay,
   onFavorite,
+  onHide,
+  onOpen,
+  selected = false,
+  number,
   layout = "card",
 }: {
   layout?: "card" | "row";
@@ -196,6 +200,11 @@ export function ChannelCard({
   favorite: boolean;
   onPlay: () => void;
   onFavorite: () => void;
+  onHide?: () => void;
+  /** Double click: straight to the full player. */
+  onOpen?: () => void;
+  selected?: boolean;
+  number?: number;
 }) {
   const ratio = now
     ? Math.min(
@@ -205,9 +214,21 @@ export function ChannelCard({
     : 0;
   return (
     <article
-      className={"tv-channel" + (layout === "row" ? " tv-channel--row" : "")}
+      className={
+        "tv-channel" +
+        (layout === "row" ? " tv-channel--row" : "") +
+        (selected ? " is-selected" : "")
+      }
     >
-      <button className="tv-channel-main" onClick={onPlay}>
+      <button
+        className="tv-channel-main"
+        aria-current={selected ? "true" : undefined}
+        onClick={onPlay}
+        onDoubleClick={onOpen}
+      >
+        {number !== undefined && (
+          <span className="tv-channel-number">{number}</span>
+        )}
         <span className="tv-logo">
           {channel.logo ? (
             <img
@@ -250,6 +271,16 @@ export function ChannelCard({
       >
         {favorite ? "★" : "☆"}
       </button>
+      {onHide && (
+        <button
+          className="tv-hide"
+          aria-label={`Esconder ${channel.name}`}
+          title="Esconder canal"
+          onClick={onHide}
+        >
+          ⊘
+        </button>
+      )}
     </article>
   );
 }
