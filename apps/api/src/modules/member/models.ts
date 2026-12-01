@@ -15,10 +15,8 @@ export const listUpdate = z
     username: z.string().optional(),
     password: z.string().optional(),
     epgUrl: z.union([httpUrl, z.literal("")]).optional(),
-    epgSources: z
-      .array(z.union([httpUrl, z.string().regex(/^#\d{1,2}$/)]))
-      .max(5)
-      .optional(),
+    // New URLs, "#n" or the masked form of a stored source (kept as is).
+    epgSources: z.array(z.string().max(2048)).max(5).optional(),
     epgFillGaps: z.boolean().optional(),
     configured: z
       .object({
@@ -52,8 +50,10 @@ export function mergeLists(previous: unknown, updates: unknown) {
     const kept = z.array(z.string()).catch([]).parse(previousList?.epgSources);
     // The browser only sees masked addresses, so it keeps stored ones by index.
     const epgSources = entry.epgSources?.map((source) => {
-      if (!source.startsWith("#")) return source;
-      const existing = kept[Number(source.slice(1))];
+      if (/^https?:\/\//i.test(source)) return source;
+      const existing = source.startsWith("#")
+        ? kept[Number(source.slice(1))]
+        : kept.find((stored) => maskedSource(stored) === source);
       if (!existing)
         throw new z.ZodError([
           {

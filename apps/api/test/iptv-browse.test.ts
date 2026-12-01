@@ -132,6 +132,12 @@ test("extra guide sources stay private and are kept by reference", () => {
     "https://outra.test/epg.xml",
   ]);
   assert.equal(merged[0].epgFillGaps, true);
+  // Lists sent back in their public form keep their sources.
+  assert.deepEqual(
+    mergeLists(stored, [{ ...view, epgSources: view.epgSources }])[0]
+      .epgSources,
+    [secret],
+  );
   assert.throws(() =>
     mergeLists(stored, [
       { id: "l", name: "Casa", type: "m3u", epgSources: ["#7"] },
