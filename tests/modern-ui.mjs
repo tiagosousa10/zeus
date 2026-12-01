@@ -96,6 +96,12 @@ try {
     .filter({ hasText: "Canal 49999" })
     .click();
   await page.locator(".tv-player").waitFor();
+  // The list behind the player may still be loading when the player appears.
+  await expect
+    .poll(() =>
+      page.evaluate(() => document.documentElement.scrollHeight > innerHeight),
+    )
+    .toBe(true);
   // Lock the document scroller too: body overflow alone leaves html scrolling.
   const documentScroll = await page.evaluate(() => ({
     x: scrollX,
