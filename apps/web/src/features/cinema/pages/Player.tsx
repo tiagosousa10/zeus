@@ -147,7 +147,10 @@ export default function Player() {
     host,
     settings,
     tracks,
-    onBack: () => location.assign(back),
+    onBack: () => {
+      if (episodesOpen) setEpisodesOpen(false);
+      else location.assign(back);
+    },
     onNext: nextParams
       ? () => location.assign(`/leitor?${nextParams}`)
       : undefined,

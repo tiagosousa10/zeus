@@ -64,7 +64,7 @@ export function useTracks({
   const [activeQuality, setActiveQuality] = useState(-1);
   const [subDelay, setSubDelayState] = useState(0);
   const lastSub = useRef(0);
-  const applied = useRef({ audio: false, sub: false });
+  const picked = useRef({ audio: false, sub: false });
   const delay = useRef(0);
   const originals = useRef(
     new WeakMap<TextTrackCue, { start: number; end: number }>(),
@@ -142,6 +142,7 @@ export function useTracks({
         });
       setActiveAudio(id);
       if (remember) {
+        picked.current.audio = true;
         const track = audio[id];
         if (track)
           store(contentKey, "audio", { lang: track.lang, label: track.label });
@@ -161,6 +162,7 @@ export function useTracks({
       setActiveSub(id);
       shiftCues();
       if (remember) {
+        picked.current.sub = true;
         const track = subs[id];
         store(
           contentKey,
@@ -198,30 +200,48 @@ export function useTracks({
   );
 
   useEffect(() => {
-    applied.current = { audio: false, sub: false };
+    picked.current = { audio: false, sub: false };
     delay.current = 0;
     setSubDelayState(0);
   }, [contentKey]);
 
-  // Reapply the member's last choice for this content once its tracks appear.
+  // Until the member picks a track, the remembered (or preferred) one wins,
+  // re-checked as tracks keep arriving (add-on subtitles load one by one).
   useEffect(() => {
     const choices = readStored<TrackChoices>(CHOICES_KEY, {});
-    if (!applied.current.audio && audio.length > 1) {
+    if (!picked.current.audio && audio.length > 1) {
       const choice = recallTrack(choices, contentKey, "audio");
-      const index = choice ? audio.findIndex((t) => matches(t, choice)) : -1;
-      applied.current.audio = true;
+      const index =
+        choice && choice !== "off"
+          ? audio.findIndex((t) => matches(t, choice))
+          : -1;
       if (index >= 0 && index !== activeAudio) selectAudio(index, false);
     }
-    if (!applied.current.sub && subs.length) {
+    if (!picked.current.sub && subs.length) {
       const choice = recallTrack(choices, contentKey, "sub");
-      applied.current.sub = true;
-      if (choice === "off") selectSub(-1, false);
-      else if (choice) {
-        const index = subs.findIndex((t) => matches(t, choice));
-        if (index >= 0) selectSub(index, false);
-      } else if (preferSub) selectSub(preferSub(subs), false);
+      const index =
+        choice === "off"
+          ? -1
+          : choice
+            ? subs.findIndex((t) => matches(t, choice))
+            : preferSub
+              ? preferSub(subs)
+              : null;
+      // A remembered track that has not loaded yet waits for the next one.
+      const ready =
+        index !== null && (index >= 0 || !choice || choice === "off");
+      if (ready && index !== activeSub) selectSub(index, false);
     }
-  }, [audio, subs, contentKey, activeAudio, selectAudio, selectSub, preferSub]);
+  }, [
+    audio,
+    subs,
+    contentKey,
+    activeAudio,
+    activeSub,
+    selectAudio,
+    selectSub,
+    preferSub,
+  ]);
 
   useEffect(() => {
     const element = video.current as NativeVideo | null;

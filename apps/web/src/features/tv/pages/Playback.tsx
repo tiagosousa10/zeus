@@ -46,9 +46,24 @@ const clock = (value: number) =>
 export default function Playback() {
   const tv = useTV(),
     target = tv.target!;
-  return <PlaybackView key={`${tv.listId}:${progressKey(target)}`} />;
+  // Lives outside the keyed view, which remounts on every zap.
+  const opener = useRef(document.activeElement as HTMLElement | null);
+  useEffect(() => {
+    const restore = opener;
+    // After the view has released the page (inert, scroll lock).
+    return () => {
+      setTimeout(() => restore.current?.focus({ preventScroll: true }));
+    };
+  }, []);
+  return (
+    <PlaybackView key={`${tv.listId}:${progressKey(target)}`} opener={opener} />
+  );
 }
-function PlaybackView() {
+function PlaybackView({
+  opener,
+}: {
+  opener: React.RefObject<HTMLElement | null>;
+}) {
   const tv = useTV(),
     listId = tv.listId,
     video = useRef<HTMLVideoElement>(null),
@@ -425,26 +440,31 @@ function PlaybackView() {
     } else v.currentTime = time;
     setPosition(time);
   };
-  // The full player covers the page; the mini player leaves it scrollable.
-  useEffect(() => (mini ? undefined : lockDocumentScroll()), [mini]);
+  // The full player covers the page; the mini player gives it back.
+  useEffect(() => {
+    if (mini) {
+      opener.current?.focus({ preventScroll: true });
+      return;
+    }
+    const page = document.querySelector(".tv-app");
+    const unlock = lockDocumentScroll();
+    page?.setAttribute("inert", "");
+    return () => {
+      unlock();
+      page?.removeAttribute("inert");
+    };
+  }, [mini, opener]);
   // Playing the same content again from the page reopens the full player.
-  const opener = useRef(document.activeElement as HTMLElement | null);
   useEffect(() => {
     if (!tv.target || tv.target === target) return;
     opener.current = document.activeElement as HTMLElement | null;
     setMini(false);
-  }, [tv.target, target]);
-  useEffect(() => {
-    const element = opener.current;
-    return () => element?.focus({ preventScroll: true });
-  }, []);
+  }, [tv.target, target, opener]);
   const minimize = useCallback(() => {
     if (document.fullscreenElement)
       void document.exitFullscreen().catch(() => {});
-    if (settings.miniPlayer) {
-      setMini(true);
-      opener.current?.focus({ preventScroll: true });
-    } else tv.stop();
+    if (settings.miniPlayer) setMini(true);
+    else tv.stop();
   }, [settings.miniPlayer, tv]);
 
   const programme = now.data?.find(

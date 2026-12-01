@@ -251,6 +251,8 @@ try {
   await page.getByText("A ligar ao vídeo…", { exact: true }).waitFor();
   await page.clock.fastForward(20001);
   await page.getByText("A religar… 1/5", { exact: true }).waitFor();
+  // The controls hid during the wait; moving the pointer brings them back.
+  await page.mouse.move(700, 300);
   await page.getByRole("button", { name: "Fechar", exact: true }).click();
   await Promise.all(pending.map((release) => release()));
   assert.deepEqual(errors, []);

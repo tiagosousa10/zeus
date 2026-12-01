@@ -55,7 +55,7 @@ const editable = (target: EventTarget | null) =>
   );
 
 export function usePlayer(options: PlayerOptions) {
-  const { video, host, tracks, live = false } = options;
+  const { video, host, live = false } = options;
   const opts = useRef(options);
   opts.current = options;
   const [paused, setPaused] = useState(true);
@@ -193,11 +193,7 @@ export function usePlayer(options: PlayerOptions) {
   }, [video]);
 
   useEffect(() => {
-    const update = () =>
-      setFullscreen(
-        !!document.fullscreenElement &&
-          document.fullscreenElement === host.current,
-      );
+    const update = () => setFullscreen(!!document.fullscreenElement);
     document.addEventListener("fullscreenchange", update);
     return () => document.removeEventListener("fullscreenchange", update);
   }, [host]);
@@ -279,12 +275,14 @@ export function usePlayer(options: PlayerOptions) {
     if (document.fullscreenElement)
       void document.exitFullscreen().catch(() => {});
     else
-      void host.current
-        ?.requestFullscreen?.()
+      // The whole document goes fullscreen, so zapping (which remounts the
+      // player) and dialogs portalled to <body> stay on screen.
+      void document.documentElement
+        .requestFullscreen?.()
         .catch(() =>
           flash("O ecrã inteiro não está disponível neste browser."),
         );
-  }, [host, flash]);
+  }, [flash]);
   const togglePip = useCallback(async () => {
     const element = video.current;
     if (!element || !document.pictureInPictureEnabled) return;
@@ -546,6 +544,7 @@ export function usePlayer(options: PlayerOptions) {
         return;
       }
       if (lower === "c") {
+        const tracks = o.tracks;
         if (tracks.toggleSubs())
           flash(
             tracks.activeSub >= 0 ? "Legendas desligadas" : "Legendas ligadas",
@@ -553,9 +552,9 @@ export function usePlayer(options: PlayerOptions) {
         else flash("Sem legendas neste vídeo");
         return;
       }
-      if ((lower === "z" || lower === "x") && tracks.activeSub >= 0) {
-        const next = tracks.subDelay + (lower === "z" ? -0.1 : 0.1);
-        tracks.setSubDelay(next);
+      if ((lower === "z" || lower === "x") && o.tracks.activeSub >= 0) {
+        const next = o.tracks.subDelay + (lower === "z" ? -0.1 : 0.1);
+        o.tracks.setSubDelay(next);
         flash(`Atraso das legendas ${formatDelay(next)}`);
         return;
       }
@@ -588,7 +587,6 @@ export function usePlayer(options: PlayerOptions) {
     toggleFullscreen,
     toggleMute,
     cycleAspect,
-    tracks,
     flash,
     video,
   ]);
@@ -659,11 +657,13 @@ export function usePlayer(options: PlayerOptions) {
   ]);
   useEffect(() => {
     const session = navigator.mediaSession;
-    if (!session || live || !duration) return;
+    const length = opts.current.timeline?.duration ?? duration;
+    const position = opts.current.timeline?.current ?? current;
+    if (!session || live || !length) return;
     try {
       session.setPositionState({
-        duration,
-        position: Math.min(current, duration),
+        duration: length,
+        position: Math.min(position, length),
         playbackRate: speed,
       });
     } catch {

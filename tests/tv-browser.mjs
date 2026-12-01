@@ -1226,11 +1226,7 @@ try {
     ).toBeFocused();
     await page.getByRole("button", { name: "Ecrã inteiro" }).click();
     await expect
-      .poll(() =>
-        page.evaluate(
-          () => !!document.fullscreenElement?.matches(".tv-player"),
-        ),
-      )
+      .poll(() => page.evaluate(() => !!document.fullscreenElement))
       .toBe(true);
     await page
       .getByRole("button", { name: "Definições do leitor", exact: true })

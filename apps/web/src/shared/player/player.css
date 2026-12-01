@@ -990,3 +990,22 @@ button.zp-time:hover {
   -webkit-line-clamp: 2;
   overflow: hidden;
 }
+
+.zp:focus {
+  outline: none;
+}
+.zp--mini .zp-center {
+  padding: 8px;
+}
+.zp--mini .zp-error {
+  padding: 10px;
+}
+.zp--mini .zp-error h2 {
+  font-size: 13px;
+  margin: 4px 0 8px;
+}
+.zp--mini .zp-error p,
+.zp--mini .zp-error__icon,
+.zp--mini .zp-loading p {
+  display: none;
+}

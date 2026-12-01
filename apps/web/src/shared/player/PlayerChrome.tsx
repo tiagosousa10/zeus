@@ -73,6 +73,11 @@ export function PlayerChrome(props: ChromeProps) {
         null;
     openedMenu.current = player.menu;
   }, [player.menu, host]);
+  // Keyboard focus moves into the player so Space/Enter never reach the page below.
+  useEffect(() => {
+    if (!props.mini) host.current?.focus({ preventScroll: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const fit = aspectStyle(player.aspect);
   const chapter = [...chapters]
     .reverse()
@@ -131,6 +136,7 @@ export function PlayerChrome(props: ChromeProps) {
       onFocusCapture={player.wake}
       aria-label="Leitor de vídeo"
       role="region"
+      tabIndex={-1}
     >
       <button
         className="zp-skip"
@@ -159,6 +165,7 @@ export function PlayerChrome(props: ChromeProps) {
       </div>
       <div className="zp-shade" aria-hidden="true" />
       {mini && <MiniControls player={player} title={props.title} {...mini} />}
+      {mini && props.status}
       {!mini && (
         <>
           <header
@@ -551,6 +558,10 @@ function Seekbar({
           setDrag(null);
         }}
         onPointerCancel={() => {
+          dragging.current = false;
+          setDrag(null);
+        }}
+        onLostPointerCapture={() => {
           dragging.current = false;
           setDrag(null);
         }}
