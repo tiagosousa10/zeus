@@ -40,12 +40,13 @@ const KIND = { live: "l", movie: "m", series: "s" } as const;
 
 export function publicItem<T extends object>(
   item: T,
-): Omit<T, "source" | "episodes"> {
+): Omit<T, "source" | "episodes" | "catchup"> {
   const {
     source: _source,
     episodes: _episodes,
+    catchup: _catchup,
     ...rest
-  } = item as T & { source?: string; episodes?: unknown };
+  } = item as T & { source?: string; episodes?: unknown; catchup?: unknown };
   return rest;
 }
 

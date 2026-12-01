@@ -4,6 +4,17 @@ export const playBody = z.discriminatedUnion("section", [
     section: z.literal("live"),
     id: z.string().min(1),
     compatibility: z.boolean().optional(),
+    /** Catch-up: programme start (ms) and length (s), checked against the archive. */
+    catchup: z
+      .object({
+        start: z.number().int().positive(),
+        duration: z
+          .number()
+          .int()
+          .min(60)
+          .max(6 * 3600),
+      })
+      .optional(),
   }),
   z.object({ section: z.literal("movie"), id: z.string().min(1) }),
   z.object({

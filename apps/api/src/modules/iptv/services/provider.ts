@@ -150,6 +150,7 @@ export function fetchAccount(list: IPTVList): Promise<Account> {
   return guard(async () => {
     const v = (await xtream(list, "")) as {
       user_info?: Record<string, unknown>;
+      server_info?: Record<string, unknown>;
     } | null;
     if (refused(v)) throw new ProviderError(REFUSED);
     const info = v?.user_info ?? {};
@@ -166,6 +167,9 @@ export function fetchAccount(list: IPTVList): Promise<Account> {
       maxConnections: positive(info.max_connections),
       activeConnections: count(info.active_cons),
       expiresAt: exp === undefined ? undefined : exp * 1000,
+      ...(typeof v?.server_info?.timezone === "string"
+        ? { timezone: v.server_info.timezone }
+        : {}),
     };
   });
 }
