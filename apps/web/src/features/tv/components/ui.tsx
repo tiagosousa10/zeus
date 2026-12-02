@@ -161,11 +161,14 @@ export function Poster({
   src,
   title,
   progress = 0,
+  tag,
   onClick,
 }: {
   src?: string;
   title: string;
   progress?: number;
+  /** Language of this copy, such as PT or EN. */
+  tag?: string;
   onClick?: () => void;
 }) {
   return (
@@ -175,8 +178,9 @@ export function Poster({
       ) : (
         <span>{title.slice(0, 2)}</span>
       )}
+      {tag && <em className="tv-poster-tag">{tag}</em>}
       <strong>{title}</strong>
-      {progress > 0 && <progress value={progress} max={1} />}
+      {progress > 0 && <progress aria-hidden="true" value={progress} max={1} />}
     </button>
   );
 }

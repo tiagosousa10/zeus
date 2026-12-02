@@ -2059,3 +2059,415 @@
     flex-wrap: wrap;
   }
 }
+
+/* Phase D: Discover, folders with sorting, history, enriched details. */
+.tv-bento.tv-discover {
+  display: block;
+  position: relative;
+}
+.tv-discover-hero {
+  min-height: 430px;
+  background-size: cover;
+  background-position: center 25%;
+  border-color: #ffffff1c;
+}
+.tv-discover-hero > div {
+  max-width: 620px;
+  padding: 36px;
+}
+.tv-discover-overview {
+  color: #c1c5cc;
+  line-height: 1.55;
+  margin: 0 0 6px;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.tv-discover-dots {
+  position: absolute;
+  right: 28px;
+  bottom: 28px;
+  display: flex;
+  gap: 6px;
+}
+.tv-app .tv-discover-dots button {
+  width: 9px;
+  height: 9px;
+  padding: 0;
+  border: 0;
+  background: #ffffff45;
+}
+.tv-app .tv-discover-dots button[aria-current="true"] {
+  width: 24px;
+  background: #fff;
+}
+.tv-discover-note {
+  color: #f5d36e;
+  font-size: 13px;
+}
+.tv-discover-row .tv-section-heading {
+  align-items: baseline;
+}
+.tv-discover-row h2 small {
+  font-size: 13px;
+  color: #979da5;
+  font-weight: 400;
+}
+.tv-poster-strip {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(140px, calc((100% - 6 * 14px) / 7));
+  gap: 14px;
+  overflow-x: auto;
+  padding: 6px 2px 14px;
+  scroll-snap-type: x proximity;
+}
+.tv-poster-strip .tv-poster {
+  scroll-snap-align: start;
+  min-width: 0;
+}
+.tv-poster-strip .tv-poster img {
+  width: 100%;
+  aspect-ratio: 2/3;
+  object-fit: cover;
+}
+.tv-poster {
+  position: relative;
+}
+.tv-poster-tag {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: #000b;
+  color: #fff;
+}
+.tv-row-settings {
+  position: relative;
+  margin-left: auto;
+}
+.tv-row-settings-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 20;
+  width: 280px;
+  display: grid;
+  gap: 2px;
+  padding: 12px;
+  border-radius: 18px;
+  background: #11171acc;
+  backdrop-filter: blur(26px);
+  border: 1px solid #ffffff1f;
+  box-shadow: 0 20px 60px #000a;
+}
+.tv-row-settings-panel strong {
+  font-size: 13px;
+  margin: 2px 6px 8px;
+}
+.tv-row-settings-panel label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 6px;
+  font-size: 13px;
+  color: #d7dade;
+}
+.tv-app .tv-row-settings-panel [role="switch"] {
+  position: relative;
+  width: 36px;
+  height: 21px;
+  padding: 0;
+  border: 0;
+  background: #ffffff2a;
+  flex-shrink: 0;
+}
+.tv-app .tv-row-settings-panel [role="switch"]::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #fff;
+  transition: left 0.2s;
+}
+.tv-app .tv-row-settings-panel [role="switch"][aria-checked="true"] {
+  background: #7de3f0;
+}
+.tv-app .tv-row-settings-panel [role="switch"][aria-checked="true"]::after {
+  left: 18px;
+  background: #06191c;
+}
+.tv-folder-title {
+  font-size: clamp(32px, 4vw, 52px);
+  letter-spacing: -0.05em;
+  margin: 6px 0 14px;
+}
+.tv-sortbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.tv-sortbar .tv-toolbar {
+  margin: 0;
+}
+.tv-sortbar input {
+  flex: 1 1 240px;
+  min-width: 0;
+  padding: 11px 16px;
+  border-radius: 99px;
+  border: 1px solid #ffffff1c;
+  background: #ffffff09;
+}
+.tv-sort {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #a7adb5;
+}
+.tv-sort select {
+  padding: 9px 14px;
+  border-radius: 99px;
+  border: 1px solid #ffffff1c;
+  background: #11171a;
+}
+.tv-sortbar > small {
+  color: #8b929b;
+}
+.tv-history .tv-section-heading {
+  justify-content: space-between;
+}
+.tv-history-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 16px;
+}
+.tv-history-card {
+  border: 1px solid #ffffff14;
+  border-radius: 18px;
+  overflow: hidden;
+  background: #ffffff05;
+}
+.tv-app .tv-history-open {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16/10;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  overflow: hidden;
+  background: #10191e;
+}
+.tv-history-open img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.tv-history-open > span {
+  font-size: 26px;
+  color: #7de3f0;
+}
+.tv-history-open progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 4px;
+}
+.tv-history-card > div {
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  justify-items: start;
+}
+.tv-history-card small {
+  color: #9aa1aa;
+  font-size: 12px;
+  margin-bottom: 6px;
+}
+.tv-app .tv-danger {
+  border-color: #ff7a7a66;
+  color: #ffb3b3;
+}
+.tv-rating {
+  color: #f5d36e !important;
+  border-color: #f5d36e55 !important;
+}
+.tv-app .tv-button {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  border: 1px solid #ffffff1c;
+  background: #ffffff09;
+  border-radius: 99px;
+  padding: 9px 16px;
+  font-size: 13px;
+  color: #c8cbd1;
+}
+.tv-app .tv-button:hover {
+  border-color: #7de3f080;
+  color: #fff;
+}
+.tv-cast-list {
+  display: flex;
+  gap: 16px;
+  list-style: none;
+  padding: 0;
+  margin: 10px 0 0;
+  overflow-x: auto;
+}
+.tv-cast-list li {
+  flex: 0 0 82px;
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 2px;
+  font-size: 12px;
+  line-height: 1.3;
+}
+.tv-cast-list img,
+.tv-cast-list li > span {
+  width: 66px;
+  height: 66px;
+  border-radius: 50%;
+  object-fit: cover;
+  display: grid;
+  place-items: center;
+  background: #1d2b30;
+  color: #7de3f0;
+  margin-bottom: 6px;
+}
+.tv-cast-list strong {
+  color: #e6e8eb;
+  font-weight: 600;
+}
+.tv-cast-list small {
+  color: #8d949c;
+}
+.tv-crew {
+  color: #b7bec6;
+  font-size: 14px;
+  line-height: 1.7;
+}
+.tv-tmdb-banner {
+  margin-top: 22px;
+  font-size: 12px;
+  color: #8d949c;
+}
+.tv-app .tv-tmdb-banner button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #7de3f0;
+  font-size: 12px;
+}
+.tv-episode.is-next {
+  outline: 1px solid #7de3f055;
+  background: #7de3f00d;
+}
+.tv-version-list,
+.tv-match-list {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+  max-height: 60dvh;
+  overflow: auto;
+}
+.tv-sheet .tv-version-list button,
+.tv-sheet .tv-match-list button {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  text-align: left;
+  border-radius: 14px;
+  padding: 10px;
+}
+.tv-sheet .tv-version-list button[aria-current="true"] {
+  background: #ffffff10;
+  border-color: #7de3f055;
+}
+.tv-version-tag {
+  font-weight: 800;
+  font-size: 12px;
+  text-align: center;
+  padding: 6px 0;
+  border-radius: 8px;
+  background: #7de3f017;
+  color: #7de3f0;
+  border: 1px solid #7de3f055;
+}
+.tv-version-list small,
+.tv-match-list small {
+  display: block;
+  color: #9aa1aa;
+  font-size: 12px;
+  margin-top: 2px;
+}
+.tv-match-list small {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.tv-sheet .tv-match-list button {
+  grid-template-columns: 48px minmax(0, 1fr);
+}
+.tv-match-list img,
+.tv-match-list button > span:first-child {
+  width: 48px;
+  aspect-ratio: 2/3;
+  object-fit: cover;
+  border-radius: 8px;
+  background: #1d2b30;
+  display: grid;
+  place-items: center;
+}
+.tv-match input {
+  width: 100%;
+  padding: 11px 16px;
+  border-radius: 99px;
+  border: 1px solid #ffffff1c;
+  background: #ffffff09;
+}
+/* Room for the cast and related rows that TMDB adds. */
+.tv-detail-movie .tv-detail-panel {
+  width: min(760px, 100%);
+}
+.tv-resume .tv-ring {
+  position: relative;
+  top: auto;
+  right: auto;
+}
+@media (max-width: 760px) {
+  .tv-discover-hero {
+    min-height: 360px;
+  }
+  .tv-discover-hero > div {
+    padding: 22px;
+  }
+  .tv-poster-strip {
+    grid-auto-columns: 42%;
+  }
+  .tv-row-settings {
+    margin-left: 0;
+  }
+  .tv-row-settings-panel {
+    left: 0;
+    right: auto;
+  }
+}
