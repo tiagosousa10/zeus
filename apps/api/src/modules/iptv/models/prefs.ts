@@ -6,14 +6,20 @@ export {
   adultItemsVisible,
   orderCategories,
   LIVE_SORTS,
+  VOD_SORTS,
 } from "../../../../../../packages/contracts/tv-preferences.js";
 import {
+  DISCOVER_ROWS,
   LIVE_SORTS,
+  MAX_TMDB_MATCHES,
   MAX_WATCHED,
+  VOD_SORTS,
 } from "../../../../../../packages/contracts/tv-preferences.js";
 export type {
   TVListPrefs,
   LiveSort,
+  VodSort,
+  DiscoverRow,
 } from "../../../../../../packages/contracts/tv-preferences.js";
 
 const ids = z.array(z.string()).max(10000);
@@ -37,6 +43,22 @@ export const tvListPrefs = z
       .refine((r) => Object.keys(r).length <= MAX_WATCHED)
       .optional(),
     liveSort: z.enum(LIVE_SORTS).optional(),
+    vodSort: z.enum(VOD_SORTS).optional(),
+    discoverRows: z.array(z.enum(DISCOVER_ROWS)).max(10).optional(),
+    tmdbMatch: z
+      .record(
+        z
+          .string()
+          .regex(/^(movie|series):/)
+          .max(220),
+        z.number().int().min(0),
+      )
+      .refine((r) => Object.keys(r).length <= MAX_TMDB_MATCHES)
+      .optional(),
+    versionLanguage: z
+      .string()
+      .regex(/^[A-Z]{2,3}$/)
+      .optional(),
     progress: z
       .record(
         z.string(),

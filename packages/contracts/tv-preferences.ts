@@ -8,6 +8,33 @@ export const LIVE_SORTS = [
   "popular",
 ] as const;
 export type LiveSort = (typeof LIVE_SORTS)[number];
+export const VOD_SORTS = [
+  "default",
+  "name",
+  "added",
+  "rating",
+  "year",
+  "recent",
+] as const;
+export type VodSort = (typeof VOD_SORTS)[number];
+export const DISCOVER_ROWS = [
+  "hero",
+  "continue",
+  "trending",
+  "recent",
+  "genres",
+  "folders",
+] as const;
+export type DiscoverRow = (typeof DISCOVER_ROWS)[number];
+export const DEFAULT_DISCOVER_ROWS: DiscoverRow[] = [
+  "hero",
+  "continue",
+  "trending",
+  "recent",
+  "genres",
+];
+/** Most manual TMDB choices kept per list. */
+export const MAX_TMDB_MATCHES = 2000;
 /** Most channels a member keeps in the watch history of one list. */
 export const MAX_WATCHED = 500;
 
@@ -22,6 +49,13 @@ export interface TVListPrefs {
   /** Live channels watched: last time and how many times. */
   watched: Record<string, { at: number; count: number }>;
   liveSort?: LiveSort;
+  vodSort?: VodSort;
+  /** Discover rows the member shows, in the fixed order of DISCOVER_ROWS. */
+  discoverRows?: DiscoverRow[];
+  /** TMDB title chosen by hand per "movie:id" or "series:id"; 0 hides extra info. */
+  tmdbMatch?: Record<string, number>;
+  /** Language whose version of a title comes first. */
+  versionLanguage?: string;
   progress: Record<
     string,
     { position: number; duration: number; updatedAt: number }
@@ -125,6 +159,29 @@ export function prefsFor(
     );
   if (LIVE_SORTS.includes(raw.liveSort as LiveSort))
     out.liveSort = raw.liveSort as LiveSort;
+  if (VOD_SORTS.includes(raw.vodSort as VodSort))
+    out.vodSort = raw.vodSort as VodSort;
+  if (Array.isArray(raw.discoverRows))
+    out.discoverRows = DISCOVER_ROWS.filter((r) =>
+      (raw.discoverRows as unknown[]).includes(r),
+    );
+  const matches = raw.tmdbMatch;
+  if (matches && typeof matches === "object" && !Array.isArray(matches))
+    out.tmdbMatch = Object.fromEntries(
+      Object.entries(matches)
+        .filter(
+          ([key, id]) =>
+            /^(movie|series):/.test(key) &&
+            Number.isInteger(id) &&
+            (id as number) >= 0,
+        )
+        .slice(0, MAX_TMDB_MATCHES),
+    ) as Record<string, number>;
+  if (
+    typeof raw.versionLanguage === "string" &&
+    /^[A-Z]{2,3}$/.test(raw.versionLanguage)
+  )
+    out.versionLanguage = raw.versionLanguage;
   return out;
 }
 

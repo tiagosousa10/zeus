@@ -87,3 +87,42 @@ test("prefsFor survives garbage and ignores unknown ids", () => {
     ["4", "1", "2", "3"],
   );
 });
+
+test("catalog preferences keep only valid sorts, rows, matches and languages", () => {
+  const p = prefsFor(
+    {
+      tv: {
+        l: {
+          vodSort: "rating",
+          discoverRows: ["genres", "bogus", "hero"],
+          tmdbMatch: {
+            "movie:1": 603,
+            "series:2": 0,
+            "live:3": 1,
+            "movie:4": -1,
+          },
+          versionLanguage: "EN",
+        },
+      },
+    },
+    "l",
+  );
+  assert.equal(p.vodSort, "rating");
+  assert.deepEqual(p.discoverRows, ["hero", "genres"]);
+  assert.deepEqual(p.tmdbMatch, { "movie:1": 603, "series:2": 0 });
+  assert.equal(p.versionLanguage, "EN");
+  const bad = prefsFor(
+    { tv: { l: { vodSort: "popular", versionLanguage: "english" } } },
+    "l",
+  );
+  assert.equal(bad.vodSort, undefined);
+  assert.equal(bad.versionLanguage, undefined);
+  assert.equal(
+    tvListPrefs.safeParse({ ...defaultPrefs(), discoverRows: ["x"] }).success,
+    false,
+  );
+  assert.equal(
+    tvListPrefs.safeParse({ ...defaultPrefs(), vodSort: "year" }).success,
+    true,
+  );
+});

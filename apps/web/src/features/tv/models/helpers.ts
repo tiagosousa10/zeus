@@ -38,6 +38,7 @@ export function encodeView(v: TVView) {
   if (v.detailId) p.set("detail", v.detailId);
   if (v.guide) p.set("guide", "1");
   if (v.recordings) p.set("recordings", "1");
+  if (v.history) p.set("history", "1");
   return "#" + p;
 }
 export function decodeView(hash: string): TVView {
@@ -49,6 +50,7 @@ export function decodeView(hash: string): TVView {
     ...(p.get("detail") ? { detailId: p.get("detail")! } : {}),
     ...(p.get("guide") === "1" ? { guide: true } : {}),
     ...(p.get("recordings") === "1" ? { recordings: true } : {}),
+    ...(p.get("history") === "1" ? { history: true } : {}),
   };
 }
 export const sectionNames = {

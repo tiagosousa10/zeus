@@ -156,6 +156,8 @@ export function normalizeXtreamCatalog(
       added: num(r.added),
       container: str(r.container_extension) ?? "mp4",
       adult: isAdult(name),
+      genre: str(r.genre),
+      tmdbId: str(r.tmdb) ?? str(r.tmdb_id),
     });
   }
   const series: TVSeries[] = [];
@@ -172,6 +174,8 @@ export function normalizeXtreamCatalog(
       rating: num(r.rating),
       added: num(r.last_modified),
       adult: isAdult(name),
+      genre: str(r.genre),
+      tmdbId: str(r.tmdb) ?? str(r.tmdb_id),
     });
   }
   const liveData = section("live", raw.liveCategories, live);

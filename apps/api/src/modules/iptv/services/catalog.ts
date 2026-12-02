@@ -61,6 +61,7 @@ export const listCategory = async (
       tag: query.tag,
       favorites: query.favorites === "1",
       sort: query.sort,
+      unwatched: query.unwatched === "1",
     },
   );
   return page ? page : unavailable({ error: NOT_AVAILABLE });

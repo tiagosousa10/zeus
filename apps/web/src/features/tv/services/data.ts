@@ -3,11 +3,19 @@ import type {
   TVMovieDetail,
   TVSeriesDetail,
   Recording,
+  TVDiscover,
+  TVExtraResult,
+  TMDBCandidate,
+  TitleVersion,
+  HistoryEntry,
 } from "../models/types";
 import type { PlaybackSession } from "../models/playback-helpers";
 import type { GuideGrid } from "../models/guide-helpers";
 import { api } from "../../../shared/services/api";
-import type { LiveSort } from "../../../../../../packages/contracts/tv-preferences";
+import type {
+  LiveSort,
+  VodSort,
+} from "../../../../../../packages/contracts/tv-preferences";
 import type {
   Summary,
   Page,
@@ -128,11 +136,12 @@ export const tvAPI = {
       favorites?: boolean;
       q?: string;
       anchor?: string;
-      sort?: LiveSort;
+      sort?: LiveSort | VodSort;
+      unwatched?: boolean;
     } = {},
   ) =>
     api<Page<T>>(
-      `${listPath(id)}/${s}/categories/${encodeURIComponent(c)}?page=${p}&size=48&${new URLSearchParams({ ...(filters.anchor ? { anchor: filters.anchor } : {}), ...(filters.tag ? { tag: filters.tag } : {}), ...(filters.q ? { q: filters.q } : {}), ...(filters.sort && filters.sort !== "default" ? { sort: filters.sort } : {}), favorites: filters.favorites ? "1" : "0" })}`,
+      `${listPath(id)}/${s}/categories/${encodeURIComponent(c)}?page=${p}&size=48&${new URLSearchParams({ ...(filters.anchor ? { anchor: filters.anchor } : {}), ...(filters.tag ? { tag: filters.tag } : {}), ...(filters.q ? { q: filters.q } : {}), ...(filters.sort && filters.sort !== "default" ? { sort: filters.sort } : {}), ...(filters.unwatched ? { unwatched: "1" } : {}), favorites: filters.favorites ? "1" : "0" })}`,
       { signal },
     ),
   hidden: (id: string, section: Section, signal?: AbortSignal) =>
@@ -166,6 +175,43 @@ export const tvAPI = {
     api(`/recordings/${encodeURIComponent(id)}`, { method: "DELETE" }),
   recordingFile: (id: string) =>
     `/api/recordings/${encodeURIComponent(id)}/file`,
+  discover: (id: string, section: "movie" | "series", signal?: AbortSignal) =>
+    api<TVDiscover & { error?: string }>(
+      `${listPath(id)}/${section}/discover`,
+      { signal },
+    ),
+  versions: (
+    id: string,
+    section: "movie" | "series",
+    itemId: string,
+    signal?: AbortSignal,
+  ) =>
+    api<TitleVersion[]>(
+      `${listPath(id)}/${section}/${encodeURIComponent(itemId)}/versions`,
+      { signal },
+    ),
+  extra: (
+    id: string,
+    section: "movie" | "series",
+    itemId: string,
+    signal?: AbortSignal,
+  ) =>
+    api<TVExtraResult>(
+      `${listPath(id)}/${section}/${encodeURIComponent(itemId)}/extra`,
+      { signal },
+    ),
+  tmdbSearch: (
+    id: string,
+    section: "movie" | "series",
+    q: string,
+    signal?: AbortSignal,
+  ) =>
+    api<TMDBCandidate[]>(
+      `${listPath(id)}/${section}/tmdb-search?${new URLSearchParams({ q })}`,
+      { signal },
+    ),
+  history: (id: string, signal?: AbortSignal) =>
+    api<HistoryEntry[]>(listPath(id) + "/history", { signal }),
   search: (id: string, signal?: AbortSignal) =>
     api<SearchEntry[]>(listPath(id) + "/search-index", { signal }),
   now: (id: string, c: string, signal?: AbortSignal) =>
