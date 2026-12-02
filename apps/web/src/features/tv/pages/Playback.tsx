@@ -1,3 +1,4 @@
+import { appSettings, clock } from "../../../shared/models/settings";
 import { PlaybackRecovery } from "../models/recovery";
 import {
   useCallback,
@@ -64,11 +65,6 @@ const dayName = (time: number) => {
     .replace(".", "");
   return `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)} ${day.getDate()}`;
 };
-const clock = (value: number) =>
-  new Date(value).toLocaleTimeString("pt-PT", {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
 
 export default function Playback() {
   const tv = useTV(),
@@ -107,6 +103,7 @@ function PlaybackView({
     requestLifetime = useRef<AbortController | null>(null);
   const { state: member } = useMemberState();
   const settings = playerSettings(member.preferences);
+  const streaming = appSettings(member.preferences);
   // Playback is keyed by list and content; a preference save must not reopen its lease.
   const [target] = useState(() => tv.target!);
   const client = useQueryClient();
@@ -170,7 +167,13 @@ function PlaybackView({
   );
   const [error, setError] = useState(""),
     [attempt, setAttempt] = useState(0),
-    [compatibility, setCompatibility] = useState(false),
+    // Members who prefer the compatible format start channels in it.
+    [compatibility, setCompatibility] = useState(
+      () =>
+        streaming.streamFormat === "compat" &&
+        target.section === "live" &&
+        !target.catchup,
+    ),
     [loading, setLoading] = useState(true),
     [retrying, setRetrying] = useState(0),
     [channelsOpen, setChannelsOpen] = useState(false),
@@ -492,7 +495,9 @@ function PlaybackView({
         if (!Hls.isSupported()) {
           v.src = url;
         } else {
-          const h = new Hls();
+          const h = new Hls(
+            isLive ? { maxBufferLength: streaming.bufferSeconds } : {},
+          );
           hls.current = h;
           destroy = () => {
             hls.current = null;
@@ -574,6 +579,7 @@ function PlaybackView({
   }, [
     listId,
     attempt,
+    streaming.bufferSeconds,
     compatibility,
     isLive,
     isChannel,

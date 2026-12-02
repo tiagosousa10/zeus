@@ -1,3 +1,4 @@
+import { clock as time } from "../../../shared/models/settings";
 import {
   useEffect,
   useRef,
@@ -27,11 +28,6 @@ import {
   mergeGuideWindows,
   type GuideGrid as Grid,
 } from "../models/guide-helpers";
-const time = (n: number) =>
-  new Date(n).toLocaleTimeString("pt-PT", {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
 export default function Guide() {
   const recordings = useRecordings();
   const tv = useTV(),

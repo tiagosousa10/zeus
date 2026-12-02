@@ -1,3 +1,4 @@
+import { clock } from "../../../shared/models/settings";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTV } from "../hooks/state";
@@ -6,11 +7,6 @@ import { Modal } from "./ui";
 import type { Programme } from "../models/types";
 
 const DAY = 86_400_000;
-const clock = (value: number) =>
-  new Date(value).toLocaleTimeString("pt-PT", {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
 const length = (p: Programme) => {
   const minutes = Math.round((p.stop - p.start) / 60000);
   return minutes >= 60

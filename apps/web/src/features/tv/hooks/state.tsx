@@ -13,6 +13,7 @@ import {
   defaultPrefs,
   prefsFor,
 } from "../../../../../../packages/contracts/tv-preferences";
+import { appSettings } from "../../../shared/models/settings";
 import {
   createSerialUpdater,
   decodeView,
@@ -130,6 +131,37 @@ function useTVState() {
       if (section) setView({ section });
     }
   }, [summaryQuery.data, view.section]);
+  // Opening the TV with no page in the address follows the member's choice.
+  const opening = useRef(
+    location.hash.replace(/^#/, "") === "" ? "pending" : "done",
+  );
+  useEffect(() => {
+    if (member.loading || opening.current !== "pending") return;
+    const start = appSettings(member.state.preferences).tvStart;
+    opening.current = start === "last" ? "last" : "done";
+    if (start === "guide") {
+      const next = { section: "live" as const, guide: true };
+      setView(next);
+      history.replaceState(null, "", encodeView(next));
+    }
+  }, [member.loading, member.state.preferences]);
+  useEffect(() => {
+    const params = new URLSearchParams(location.hash.slice(1));
+    // Waits for the lists, or the first list's arrival would close it again.
+    if (params.get("lists") === "1" && !member.loading && listId) {
+      setModal("lists");
+      params.delete("lists");
+      history.replaceState(null, "", "#" + params);
+    }
+    const wantsLast = params.get("last") === "1" || opening.current === "last";
+    if (!wantsLast || !summaryQuery.data || member.loading) return;
+    opening.current = "done";
+    params.delete("last");
+    history.replaceState(null, "", "#" + params);
+    if (prefs.lastChannel)
+      setTarget({ section: "live", id: prefs.lastChannel, inline: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [summaryQuery.data, member.loading, view]);
   useEffect(() => {
     const params = new URLSearchParams(location.hash.slice(1));
     const playId = params.get("play");

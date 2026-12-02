@@ -1,3 +1,5 @@
+import { uiZoom } from "../navigation/spatial";
+import { clock } from "../models/settings";
 import {
   useEffect,
   useRef,
@@ -151,7 +153,8 @@ export function PlayerChrome(props: ChromeProps) {
         const x = event.clientX - start.x,
           y = event.clientY - start.y;
         if (Math.abs(x) + Math.abs(y) > 4) start.moved = true;
-        if (start.moved) setOffset({ x, y });
+        // With the interface zoomed, pointer pixels are larger than CSS pixels.
+        if (start.moved) setOffset({ x: x / uiZoom(), y: y / uiZoom() });
       }}
       onPointerUp={(event) => {
         const start = drag.current;
@@ -233,7 +236,7 @@ export function PlayerChrome(props: ChromeProps) {
                 <span className="zp-badge">
                   {player.sleep === "end"
                     ? "Pára no fim"
-                    : `Pára às ${new Date(player.sleep.endsAt).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" })}`}
+                    : `Pára às ${clock(player.sleep.endsAt)}`}
                 </span>
               )}
               {qualityLabel(player.videoSize.height) && (
@@ -338,12 +341,7 @@ export function PlayerChrome(props: ChromeProps) {
                 />
               </div>
               {player.live ? (
-                <span className="zp-time">
-                  {new Date().toLocaleTimeString("pt-PT", {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
-                </span>
+                <span className="zp-time">{clock(Date.now())}</span>
               ) : (
                 player.duration > 0 && (
                   <button
@@ -629,18 +627,13 @@ function ProgrammeBar({
     return () => clearInterval(timer);
   }, []);
   if (!programme) return <div className="zp-epg" />;
-  const time = (value: number) =>
-    new Date(value).toLocaleTimeString("pt-PT", {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
   const ratio = Math.max(
     0,
     Math.min(1, (now - programme.start) / (programme.stop - programme.start)),
   );
   return (
     <div className="zp-epg">
-      <span>{time(programme.start)}</span>
+      <span>{clock(programme.start)}</span>
       <div
         className="zp-rail"
         role="progressbar"
@@ -649,7 +642,7 @@ function ProgrammeBar({
       >
         <i className="zp-played" style={{ width: `${ratio * 100}%` }} />
       </div>
-      <span>{time(programme.stop)}</span>
+      <span>{clock(programme.stop)}</span>
       <b>
         {Math.max(0, Math.round((programme.stop - now) / 60000))} min restantes
       </b>

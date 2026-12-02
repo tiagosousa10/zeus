@@ -1,3 +1,4 @@
+import { clock } from "../../../shared/models/settings";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTV } from "../hooks/state";
@@ -8,11 +9,6 @@ import type { TVChannel } from "../models/types";
 import { Icon } from "../../../shared/player/icons";
 
 const PAGE = 48;
-const clock = (value: number) =>
-  new Date(value).toLocaleTimeString("pt-PT", {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
 
 /** Channel browser inside the player: browsing never changes what is playing. */
 export function PlayerChannels({ onClose }: { onClose: () => void }) {
