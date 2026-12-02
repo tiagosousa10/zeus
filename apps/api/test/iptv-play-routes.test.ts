@@ -26,8 +26,11 @@ const { setProviderFetch } =
   await import("../src/modules/iptv/services/provider.js");
 const { findSession, setSessionClock } =
   await import("../src/modules/iptv/services/sessions.js");
-const { setUpstreamFetch } =
+const { setUpstreamFetch, setStartClock, START_GAP, STARTS_PER_MINUTE } =
   await import("../src/modules/iptv/services/playback.js");
+// The long scenario below starts many streams; each start happens 5 s after the last.
+let startTime = 0;
+setStartClock(() => (startTime += 5_000));
 function totp(secret: string) {
   const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
   let bits = "";
@@ -866,6 +869,40 @@ test("playback starts through the API and HLS never reveals the provider", async
     id: channel,
   });
   assert.equal(hlsOnly.body.compatibilityAvailable, false);
+
+  // Opening streams faster than the provider allows is refused locally.
+  let paceTime = 1_000_000_000;
+  setStartClock(() => paceTime);
+  const first = await a("/iptv/lists/l1/play", { section: "live", id: "101" });
+  assert.equal(first.status, 200, first.text);
+  const tooSoon = await a("/iptv/lists/l1/play", {
+    section: "live",
+    id: "102",
+  });
+  assert.deepEqual(
+    [tooSoon.status, tooSoon.body.code, tooSoon.body.retryAfter],
+    [429, "rate_limited", 1],
+  );
+  assert.ok(findSession(first.body.token, boot.body.user.id) !== "ended");
+  for (let i = 0; i < STARTS_PER_MINUTE - 1; i++) {
+    paceTime += START_GAP;
+    const next = await a("/iptv/lists/l1/play", {
+      section: "live",
+      id: i % 2 ? "101" : "102",
+    });
+    assert.equal(next.status, 200, next.text);
+  }
+  paceTime += START_GAP;
+  const ceiling = await a("/iptv/lists/l1/play", {
+    section: "live",
+    id: "101",
+  });
+  assert.equal(ceiling.status, 429, "at most this many new streams a minute");
+  assert.ok(ceiling.body.retryAfter > 1);
+  paceTime += 60_000;
+  const later = await a("/iptv/lists/l1/play", { section: "live", id: "102" });
+  assert.equal(later.status, 200);
+  await a(`/iptv/play/${later.body.token}/stop`, {});
 
   const resource = await a("/iptv/resource?listId=l2");
   assert.equal(resource.status, 404);

@@ -36,8 +36,8 @@ export async function captureStream({
   signal,
   now = Date.now,
   onBytes = () => {},
-  retryDelay = 2000,
-  attempts = 5,
+  retryDelay = 5000,
+  attempts = 3,
 }: {
   open: (signal: AbortSignal) => Promise<Response>;
   file: string;
