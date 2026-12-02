@@ -11,12 +11,6 @@ import {
   revokeOtherSessions,
 } from "../services/account";
 import { useSession, useMemberState } from "../../../shared/hooks/session";
-import {
-  subtitleStyle,
-  subtitleVariables,
-} from "../../../shared/player/subtitles";
-import { SubtitlePresets } from "../../../shared/player/PlayerChrome";
-import "../../../shared/player/player.css";
 import "../../../shared/styles/management.css";
 import "../styles/conta-fidelity.css";
 import "../../../shared/styles/management-hero.css";
@@ -24,15 +18,11 @@ import gsap from "gsap";
 import type { Session } from "../models/session";
 export default function Account() {
   const { user, refresh } = useSession(),
-    { state, save, loading, error: stateError } = useMemberState();
+    { error: stateError } = useMemberState();
   const [name, setName] = useState(""),
     [current, setCurrent] = useState(""),
     [password, setPassword] = useState(""),
     [repeat, setRepeat] = useState(""),
-    [tmdb, setTmdb] = useState(""),
-    [osKey, setOsKey] = useState(""),
-    [osUser, setOsUser] = useState(""),
-    [osPassword, setOsPassword] = useState(""),
     [sessions, setSessions] = useState<Session[]>([]),
     [error, setError] = useState(""),
     [message, setMessage] = useState(""),
@@ -40,18 +30,6 @@ export default function Account() {
     [codes, setCodes] = useState<string[]>([]),
     [backupPassword, setBackupPassword] = useState("");
   useEffect(() => setName(user?.name || ""), [user?.name]);
-  useEffect(
-    () => setTmdb(state.preferences?.tmdbKey || ""),
-    [loading, state.preferences?.tmdbKey],
-  );
-  useEffect(() => {
-    setOsKey(state.preferences?.openSubtitles?.key || "");
-    setOsUser(state.preferences?.openSubtitles?.username || "");
-  }, [
-    loading,
-    state.preferences?.openSubtitles?.key,
-    state.preferences?.openSubtitles?.username,
-  ]);
   const loadSessions = () =>
     listSessions()
       .then(setSessions)
@@ -76,12 +54,6 @@ export default function Account() {
       setBusy("");
     }
   };
-  const preferences = (patch: Record<string, unknown>) =>
-    run(
-      "preferences",
-      () => save({ preferences: { ...state.preferences, ...patch } }),
-      "Preferências guardadas.",
-    );
   const changePassword = (e: FormEvent) => {
     e.preventDefault();
     if (password !== repeat) {
@@ -103,7 +75,6 @@ export default function Account() {
   const paintingRef = useRef<HTMLDivElement>(null);
   const [showBackup, setShowBackup] = useState(false),
     [showCurrent, setShowCurrent] = useState(false),
-    [showKey, setShowKey] = useState(false),
     [activeSection, setActiveSection] = useState(
       location.hash.slice(1) || "perfil",
     );
@@ -139,7 +110,6 @@ export default function Account() {
       painting?.destroy();
     };
   }, []);
-  const subStyle = subtitleStyle(state.preferences);
   const field = (label: string, input: React.ReactNode) => (
     <label className="z-field">
       <span className="z-label">{label}</span>
@@ -176,9 +146,7 @@ export default function Account() {
             {[
               ["perfil", "Perfil"],
               ["seguranca", "Segurança"],
-              ["tmdb", "Chave TMDB"],
-              ["legendas", "Legendas online"],
-              ["leitor", "Leitor"],
+              ["definicoes", "Definições"],
             ].map(([id, label]) => (
               <a
                 key={id}
@@ -567,289 +535,20 @@ export default function Account() {
                 </button>
               </div>
             </section>
-            <section className="sec" id="tmdb">
-              <h2 className="z-t2">Chave TMDB</h2>
+            <section className="sec" id="definicoes">
+              <h2 className="z-t2">Definições</h2>
               <p className="z-callout">
-                Os cartazes, sinopses e elencos vêm do The Movie Database. Com a
-                tua chave, os pedidos contam na tua conta TMDB.
+                O leitor, as legendas, a chave TMDB e o resto das preferências
+                estão nas Definições.
               </p>
-              <form
-                className="form"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (tmdb && !/^[0-9a-f]{32}$/i.test(tmdb)) {
-                    setError(
-                      "A chave TMDB deve ter 32 caracteres hexadecimais.",
-                    );
-                    return;
-                  }
-                  void run(
-                    "tmdb",
-                    () =>
-                      save({
-                        preferences: { ...state.preferences, tmdbKey: tmdb },
-                      }),
-                    "Chave guardada de forma cifrada.",
-                  );
-                }}
-              >
-                {field(
-                  "Chave da API (v3)",
-                  <div className="z-input-wrap">
-                    <input
-                      className="z-input z-input--mono"
-                      type={showKey ? "text" : "password"}
-                      autoComplete="off"
-                      spellCheck={false}
-                      value={tmdb}
-                      onChange={(e) => setTmdb(e.target.value.trim())}
-                    />
-                    <button
-                      type="button"
-                      aria-pressed={showKey}
-                      onClick={() => setShowKey(!showKey)}
-                    >
-                      {showKey ? "Ocultar" : "Mostrar"}
-                    </button>
-                  </div>,
-                )}
-                <p className="z-help">
-                  Deixa em branco para remover. Guardar não verifica a validade
-                  junto do TMDB.
-                </p>
-                <div className="actions">
-                  <button
-                    className="z-btn z-btn--primary z-btn--sm"
-                    disabled={!!busy || loading || !!stateError}
-                  >
-                    Guardar chave
-                  </button>
-                </div>
-              </form>
-            </section>
-            <section className="sec" id="legendas">
-              <h2 className="z-t2">Legendas online</h2>
-              <p className="z-callout">
-                O leitor procura legendas no OpenSubtitles com a tua chave da
-                API. Sem utilizador tens 5 downloads por dia; com uma conta
-                gratuita, 20.
-              </p>
-              <form
-                className="form"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (osKey && !/^[A-Za-z0-9]{16,64}$/.test(osKey)) {
-                    setError("A chave do OpenSubtitles não parece válida.");
-                    return;
-                  }
-                  void run(
-                    "opensubtitles",
-                    () =>
-                      save({
-                        preferences: {
-                          ...state.preferences,
-                          openSubtitles: osKey
-                            ? {
-                                key: osKey,
-                                ...(osUser ? { username: osUser } : {}),
-                                ...(osUser && osPassword
-                                  ? { password: osPassword }
-                                  : {}),
-                              }
-                            : undefined,
-                        },
-                      }).then(() => setOsPassword("")),
-                    "Dados do OpenSubtitles guardados de forma cifrada.",
-                  );
-                }}
-              >
-                {field(
-                  "Chave da API",
-                  <input
-                    className="z-input z-input--mono"
-                    type="password"
-                    autoComplete="off"
-                    spellCheck={false}
-                    value={osKey}
-                    onChange={(e) => setOsKey(e.target.value.trim())}
-                  />,
-                )}
-                {field(
-                  "Utilizador (opcional)",
-                  <input
-                    className="z-input"
-                    autoComplete="off"
-                    value={osUser}
-                    onChange={(e) => setOsUser(e.target.value.trim())}
-                  />,
-                )}
-                {field(
-                  "Palavra-passe",
-                  <input
-                    className="z-input"
-                    type="password"
-                    autoComplete="new-password"
-                    placeholder={
-                      state.preferences?.openSubtitles?.passwordSet
-                        ? "Guardada · escreve para mudar"
-                        : ""
-                    }
-                    value={osPassword}
-                    onChange={(e) => setOsPassword(e.target.value)}
-                  />,
-                )}
-                <p className="z-help">
-                  A palavra-passe fica no teu servidor e nunca é mostrada. Deixa
-                  a chave em branco para remover tudo.
-                </p>
-                <div className="actions">
-                  <button
-                    className="z-btn z-btn--primary z-btn--sm"
-                    disabled={!!busy || loading || !!stateError}
-                  >
-                    Guardar
-                  </button>
-                </div>
-              </form>
-            </section>
-            <section className="sec" id="leitor">
-              <h2 className="z-t2">Preferências do leitor</h2>
-              <p className="z-callout">
-                Valem para todos os filmes e séries. A ordem dos idiomas decide
-                qual é escolhido primeiro.
-              </p>
-              {[
-                {
-                  key: "audioLanguages",
-                  label: "Idiomas de áudio, por ordem de preferência",
-                  fallback: [state.preferences.language || "pt-PT", "original"],
-                  options: [
-                    ["pt-PT", "Português"],
-                    ["original", "Original"],
-                    ["en", "Inglês"],
-                    ["es", "Espanhol"],
-                    ["fr", "Francês"],
-                  ],
-                },
-                {
-                  key: "subtitleLanguages",
-                  label: "Idiomas das legendas, por ordem de preferência",
-                  fallback: [state.preferences.language || "pt-PT"],
-                  options: [
-                    ["pt-PT", "Português (Portugal)"],
-                    ["pt-BR", "Português (Brasil)"],
-                    ["en", "Inglês"],
-                    ["es", "Espanhol"],
-                  ],
-                },
-              ].map((group) => {
-                const chosen: string[] =
-                  state.preferences[group.key] || group.fallback;
-                return (
-                  <fieldset key={group.key}>
-                    <legend className="z-label">{group.label}</legend>
-                    <div className="z-chips">
-                      {group.options.map(([id, label]) => (
-                        <button
-                          key={id}
-                          className="z-chip"
-                          aria-pressed={chosen.includes(id)}
-                          disabled={loading || !!busy || !!stateError}
-                          onClick={() => {
-                            if (chosen.length === 1 && chosen.includes(id)) {
-                              setMessage("Escolhe pelo menos um idioma.");
-                              return;
-                            }
-                            const next = chosen.includes(id)
-                              ? chosen.filter((code) => code !== id)
-                              : [...chosen, id];
-                            void preferences({
-                              [group.key]: next,
-                              ...(group.key === "audioLanguages"
-                                ? {
-                                    language:
-                                      next.find(
-                                        (code) => code !== "original",
-                                      ) || "pt-PT",
-                                  }
-                                : {}),
-                            });
-                          }}
-                        >
-                          {chosen.includes(id) && (
-                            <span className="z-chip__n">
-                              {chosen.indexOf(id) + 1}
-                            </span>
-                          )}
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-                  </fieldset>
-                );
-              })}
-              <div className="toggles">
-                <button
-                  className="z-switch"
-                  role="switch"
-                  aria-checked={state.preferences.autoplay !== false}
-                  disabled={loading || !!busy || !!stateError}
-                  onClick={() =>
-                    preferences({
-                      autoplay: state.preferences.autoplay === false,
-                    })
-                  }
+              <div className="actions">
+                <a
+                  className="z-btn z-btn--primary z-btn--sm"
+                  href="/definicoes"
                 >
-                  Reproduzir o episódio seguinte automaticamente
-                </button>
-                <button
-                  className="z-switch"
-                  role="switch"
-                  aria-checked={state.preferences.previews === true}
-                  disabled={loading || !!busy || !!stateError}
-                  onClick={() =>
-                    preferences({
-                      previews: state.preferences.previews !== true,
-                    })
-                  }
-                >
-                  Mostrar pré-visualizações ao passar o rato
-                </button>
+                  Abrir Definições
+                </a>
               </div>
-              <button
-                className="z-switch"
-                role="switch"
-                aria-checked={state.preferences.sourceFailover !== false}
-                disabled={loading || !!busy || !!stateError}
-                onClick={() =>
-                  preferences({
-                    sourceFailover: state.preferences.sourceFailover === false,
-                  })
-                }
-              >
-                Trocar para outra lista quando um canal ou filme falha
-              </button>
-              <h3 className="sub">Estilo das legendas</h3>
-              <SubtitlePresets
-                style={subStyle}
-                onChange={(subtitleStyle) => preferences({ subtitleStyle })}
-              />
-              <div
-                className="preview"
-                role="img"
-                aria-label="Pré-visualização das legendas"
-                style={subtitleVariables(subStyle)}
-              >
-                <span className="subtitle-preview">
-                  Ninguém atravessa estas portas sem o meu consentimento.
-                </span>
-              </div>
-              <p className="z-help">
-                Ajuste fino no leitor, em Legendas › Estilo das legendas.
-              </p>
-              <p className="save-note">
-                As preferências são guardadas na tua conta.
-              </p>
             </section>
             <div className="actions">
               <button
