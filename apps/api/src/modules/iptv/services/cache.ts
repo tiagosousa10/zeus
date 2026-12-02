@@ -221,7 +221,11 @@ export function getAccount(userId: string, list: IPTVList): Promise<Account> {
   );
 }
 
-export function getGuide(userId: string, list: IPTVList): Promise<GuideIndex> {
+export function getGuide(
+  userId: string,
+  list: IPTVList,
+  refreshHours = 1,
+): Promise<GuideIndex> {
   return cached(
     userId,
     list.id,
@@ -234,7 +238,7 @@ export function getGuide(userId: string, list: IPTVList): Promise<GuideIndex> {
         list.epgFillGaps === true,
       ]),
     ),
-    3600_000,
+    refreshHours * 3600_000,
     (now) => fetchGuide(list, now),
     false,
     false,
