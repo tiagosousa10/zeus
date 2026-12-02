@@ -39,6 +39,7 @@ export function encodeView(v: TVView) {
   if (v.guide) p.set("guide", "1");
   if (v.recordings) p.set("recordings", "1");
   if (v.history) p.set("history", "1");
+  if (v.multi) p.set("multi", "1");
   return "#" + p;
 }
 export function decodeView(hash: string): TVView {
@@ -51,6 +52,7 @@ export function decodeView(hash: string): TVView {
     ...(p.get("guide") === "1" ? { guide: true } : {}),
     ...(p.get("recordings") === "1" ? { recordings: true } : {}),
     ...(p.get("history") === "1" ? { history: true } : {}),
+    ...(p.get("multi") === "1" ? { multi: true } : {}),
   };
 }
 export const sectionNames = {
