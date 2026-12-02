@@ -28,6 +28,9 @@ type NativeVideo = HTMLVideoElement & {
 };
 
 const CHOICES_KEY = "zeus.player.tracks";
+const DELAYS_KEY = "zeus.player.delays";
+const MAX_DELAYS = 400;
+type Delays = Record<string, { delay: number; at: number }>;
 const subtitleTracks = (video: HTMLVideoElement) =>
   Array.from(video.textTracks).filter(
     (track) => track.kind === "subtitles" || track.kind === "captions",
@@ -195,14 +198,27 @@ export function useTracks({
       delay.current = Math.max(-30, Math.min(30, Math.round(value * 10) / 10));
       setSubDelayState(delay.current);
       shiftCues();
+      // Each title keeps its own subtitle delay.
+      const delays = readStored<Delays>(DELAYS_KEY, {});
+      if (delay.current)
+        delays[contentKey] = { delay: delay.current, at: Date.now() };
+      else delete delays[contentKey];
+      writeStored(
+        DELAYS_KEY,
+        Object.fromEntries(
+          Object.entries(delays)
+            .sort(([, a], [, b]) => b.at - a.at)
+            .slice(0, MAX_DELAYS),
+        ),
+      );
     },
-    [shiftCues],
+    [shiftCues, contentKey],
   );
 
   useEffect(() => {
     picked.current = { audio: false, sub: false };
-    delay.current = 0;
-    setSubDelayState(0);
+    delay.current = readStored<Delays>(DELAYS_KEY, {})[contentKey]?.delay ?? 0;
+    setSubDelayState(delay.current);
   }, [contentKey]);
 
   // Until the member picks a track, the remembered (or preferred) one wins,

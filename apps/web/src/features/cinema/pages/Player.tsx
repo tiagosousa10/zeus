@@ -208,24 +208,6 @@ export default function Player() {
     return () => clearInterval(timer);
   }, [ended, nextParams, autoplay, cancelNext, settings.upNextSeconds]);
 
-  const subtitleStyle = {
-    "--subtitle-size":
-      preferences.subtitleSize === "large"
-        ? "140%"
-        : preferences.subtitleSize === "small"
-          ? "80%"
-          : "100%",
-    "--subtitle-color":
-      preferences.subtitleColor === "#ffe45c" ? "#ffe45c" : "#ffffff",
-    "--subtitle-bg":
-      preferences.subtitleBackground === "caixa"
-        ? "rgba(0,0,0,.8)"
-        : "transparent",
-    "--subtitle-shadow":
-      (preferences.subtitleBackground || "sombra") === "sombra"
-        ? "0 2px 3px #000, 0 0 4px #000"
-        : "none",
-  } as React.CSSProperties;
   const showNext =
     !!nextEpisode &&
     (ended || (player.duration > 0 && player.duration - player.current < 30));
@@ -235,9 +217,18 @@ export default function Player() {
       <PlayerChrome
         player={player}
         tracks={tracks}
+        online={
+          meta.data?.name
+            ? {
+                contentKey: `${type}:${videoId}`,
+                query: meta.data.name,
+                ...(/^tt\d+$/.test(id) ? { imdbId: id } : {}),
+                ...(season && episode ? { season, episode } : {}),
+              }
+            : undefined
+        }
         host={host}
         video={video}
-        style={subtitleStyle}
         title={meta.data?.name ?? "Leitor"}
         subtitle={
           season

@@ -24,7 +24,9 @@ export type Menu =
   | "subs"
   | "audio"
   | "info"
-  | "keys";
+  | "keys"
+  | "subStyle"
+  | "online";
 export type Sleep = { endsAt: number } | "end" | null;
 
 export interface PlayerOptions {

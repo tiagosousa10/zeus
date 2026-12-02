@@ -17,6 +17,29 @@ import {
 } from "./models";
 import { formatDelay, type Menu, type PlayerController } from "./usePlayer";
 import type { TracksController } from "./useTracks";
+import {
+  LIMITS,
+  PRESET_NAMES,
+  SUBTITLE_COLORS,
+  SUBTITLE_PRESETS,
+  matchingPreset,
+  subtitleStyle,
+  subtitleVariables,
+  type SubtitlePreset,
+  type SubtitleStyle,
+} from "./subtitles";
+import { useMemberState } from "../hooks/session";
+import {
+  ONLINE_LANGUAGES,
+  fitsVideo,
+  onlineLabel,
+  preferredLanguages,
+  rankSubtitles,
+  searchSubtitles,
+  useOnlineSubtitles,
+  useVideoFps,
+  type OnlineSubtitleQuery,
+} from "./online";
 import "./player.css";
 
 export type Chapter = { start: number; title: string };
@@ -36,6 +59,8 @@ export interface ChromeProps {
   chapters?: Chapter[];
   /** Live programme instead of a seekbar. */
   programme?: { start: number; stop: number } | null;
+  /** Lets the member search OpenSubtitles for this video. */
+  online?: OnlineSubtitleQuery;
   /** Buttons placed before Subtitles (episodes, next, record, channels…). */
   actions?: ReactNode;
   /** Centered overlays: loading, error. */
@@ -87,6 +112,14 @@ export function PlayerChrome(props: ChromeProps) {
   const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const mini = props.mini;
+  const member = useMemberState();
+  const subStyle = subtitleStyle(member.state.preferences);
+  const onlineSubs = useOnlineSubtitles(
+    props.video,
+    props.tracks,
+    props.online,
+  );
+  const fps = useVideoFps(props.video);
   return (
     <div
       ref={host}
@@ -94,6 +127,7 @@ export function PlayerChrome(props: ChromeProps) {
       data-corner={mini?.corner}
       style={
         {
+          ...subtitleVariables(subStyle),
           ...props.style,
           "--zp-fit": fit.objectFit,
           "--zp-ratio": fit.aspectRatio ?? "auto",
@@ -223,6 +257,8 @@ export function PlayerChrome(props: ChromeProps) {
           {props.aside}
           {player.menu && (
             <MenuPanel
+              onlineSubs={onlineSubs}
+              fps={fps}
               {...props}
               menu={player.menu}
               chapterTitle={chapter?.title}
@@ -664,6 +700,8 @@ const MENU_TITLES: Record<Menu, string> = {
   quality: "Qualidade",
   sleep: "Temporizador",
   subs: "Legendas",
+  subStyle: "Estilo das legendas",
+  online: "Legendas online",
   audio: "Áudio",
   info: "Informação técnica",
   keys: "Atalhos",
@@ -671,10 +709,25 @@ const MENU_TITLES: Record<Menu, string> = {
 const speedName = (value: number) =>
   value === 1 ? "Normal" : `${String(value).replace(".", ",")}×`;
 
-function MenuPanel(props: ChromeProps & { menu: Menu; chapterTitle?: string }) {
+type OnlineController = ReturnType<typeof useOnlineSubtitles>;
+function MenuPanel(
+  props: ChromeProps & {
+    menu: Menu;
+    chapterTitle?: string;
+    onlineSubs: OnlineController;
+    fps?: number;
+  },
+) {
   const { player, tracks, menu } = props;
   const root = useRef<HTMLElement>(null);
-  const sub = ["speed", "aspect", "quality", "sleep"].includes(menu);
+  const parent: Menu | null = ["speed", "aspect", "quality", "sleep"].includes(
+    menu,
+  )
+    ? "settings"
+    : menu === "subStyle" || menu === "online"
+      ? "subs"
+      : null;
+  const sub = parent === "settings";
   useEffect(() => {
     root.current
       ?.querySelector<HTMLButtonElement>(".zp-opt, .zp-step button")
@@ -694,11 +747,15 @@ function MenuPanel(props: ChromeProps & { menu: Menu; chapterTitle?: string }) {
       onPointerLeave={() => player.setHovering(false)}
     >
       <header>
-        {sub && (
+        {parent && (
           <button
             className="zp-ib zp-ib--sm"
-            aria-label="Voltar às definições"
-            onClick={() => player.setMenu("settings")}
+            aria-label={
+              parent === "settings"
+                ? "Voltar às definições"
+                : "Voltar às legendas"
+            }
+            onClick={() => player.setMenu(parent)}
           >
             <Icon name="back" />
           </button>
@@ -854,6 +911,14 @@ function MenuPanel(props: ChromeProps & { menu: Menu; chapterTitle?: string }) {
           {!tracks.subs.length && (
             <p className="zp-empty">Este vídeo não tem legendas.</p>
           )}
+          {props.online && (
+            <Option chevron onClick={() => player.setMenu("online")}>
+              Procurar online…
+            </Option>
+          )}
+          <Option chevron onClick={() => player.setMenu("subStyle")}>
+            Estilo das legendas
+          </Option>
           {tracks.activeSub >= 0 && (
             <>
               <div className="zp-sep" />
@@ -892,9 +957,249 @@ function MenuPanel(props: ChromeProps & { menu: Menu; chapterTitle?: string }) {
           </Option>
         </>
       )}
+      {menu === "subStyle" && <SubtitleStylePanel />}
+      {menu === "online" && props.online && (
+        <OnlineSubtitlesPanel
+          query={props.online}
+          controller={props.onlineSubs}
+          fps={props.fps}
+        />
+      )}
       {menu === "info" && <InfoPanel {...props} />}
       {menu === "keys" && <KeysPanel live={player.live} />}
     </section>
+  );
+}
+
+function OnlineSubtitlesPanel({
+  query,
+  controller,
+  fps,
+}: {
+  query: OnlineSubtitleQuery;
+  controller: OnlineController;
+  fps?: number;
+}) {
+  const member = useMemberState();
+  const [language, setLanguage] = useState(
+    () => preferredLanguages(member.state.preferences)[0],
+  );
+  const [state, setState] = useState<{
+    loading: boolean;
+    list?: Awaited<ReturnType<typeof searchSubtitles>>;
+    error?: string;
+  }>({ loading: true });
+  useEffect(() => {
+    const abort = new AbortController();
+    setState({ loading: true });
+    searchSubtitles(query, [language], abort.signal)
+      .then((list) => setState({ loading: false, list }))
+      .catch((e: Error) => {
+        if (!abort.signal.aborted)
+          setState({ loading: false, error: e.message });
+      });
+    return () => abort.abort();
+    // The query is rebuilt on every render; its content is what matters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [JSON.stringify(query), language]);
+  const ranked = rankSubtitles(state.list ?? [], fps).slice(0, 30);
+  return (
+    <div className="zp-online">
+      <p className="zp-hint">
+        OpenSubtitles · {query.query}
+        {query.year ? ` (${query.year})` : ""}
+        {query.season !== undefined
+          ? ` · T${query.season} E${query.episode}`
+          : ""}
+      </p>
+      <div className="zp-langs" role="radiogroup" aria-label="Língua">
+        {ONLINE_LANGUAGES.map(([code, name]) => (
+          <button
+            key={code}
+            role="radio"
+            aria-checked={language === code}
+            onClick={() => setLanguage(code)}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+      {state.loading ? (
+        <p className="zp-empty">A procurar…</p>
+      ) : state.error ? (
+        <p className="zp-empty" role="alert">
+          {state.error}
+        </p>
+      ) : !ranked.length ? (
+        <p className="zp-empty">Sem legendas nesta língua.</p>
+      ) : (
+        <ul className="zp-results">
+          {ranked.map((s, i) => (
+            <li key={s.fileId} className={i === 0 ? "is-best" : ""}>
+              <span className="zp-lang">{s.language.toUpperCase()}</span>
+              <span>
+                <strong>{s.release || onlineLabel(s.language)}</strong>
+                <small>
+                  {[
+                    s.fps ? `${String(s.fps).replace(".", ",")} fps` : "",
+                    `${s.downloads.toLocaleString("pt-PT")} downloads`,
+                    s.hearingImpaired ? "SDH" : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </small>
+                {i === 0 && (
+                  <em className="zp-tag zp-tag--best">
+                    Melhor correspondência
+                  </em>
+                )}
+                {fitsVideo(s, fps) && (
+                  <em className="zp-tag zp-tag--fit">Ajusta a este vídeo</em>
+                )}
+              </span>
+              <button
+                aria-label={`Usar ${s.release || onlineLabel(s.language)}`}
+                disabled={controller.busy !== undefined}
+                onClick={() => void controller.choose(s)}
+              >
+                {controller.busy === s.fileId ? "…" : "Usar"}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {controller.error && (
+        <p className="zp-empty" role="alert">
+          {controller.error}
+        </p>
+      )}
+      {controller.remaining !== undefined && (
+        <p className="zp-hint">Restam {controller.remaining} downloads hoje.</p>
+      )}
+    </div>
+  );
+}
+
+export function useSubtitleStyle() {
+  const member = useMemberState();
+  const style = subtitleStyle(member.state.preferences);
+  const save = (next: SubtitleStyle) =>
+    void member.save({
+      preferences: { ...member.state.preferences, subtitleStyle: next },
+    });
+  return { style, save };
+}
+
+export function SubtitlePresets({
+  style,
+  onChange,
+}: {
+  style: SubtitleStyle;
+  onChange: (style: SubtitleStyle) => void;
+}) {
+  const current = matchingPreset(style);
+  return (
+    <div className="zp-presets" role="radiogroup" aria-label="Predefinições">
+      {(Object.keys(SUBTITLE_PRESETS) as SubtitlePreset[]).map((name) => (
+        <button
+          key={name}
+          role="radio"
+          aria-checked={current === name}
+          onClick={() => onChange(SUBTITLE_PRESETS[name])}
+        >
+          <b style={subtitleVariables(SUBTITLE_PRESETS[name])}>Aa</b>
+          {PRESET_NAMES[name]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const STEP_LABELS: Record<
+  keyof typeof LIMITS,
+  [string, (v: number) => string]
+> = {
+  size: ["Tamanho", (v) => `${v}%`],
+  outline: ["Contorno", (v) => (v ? `${v} px` : "Sem")],
+  shadow: ["Sombra", (v) => ["Sem", "Leve", "Média", "Forte"][v]],
+  background: ["Fundo", (v) => `${v}%`],
+  elevation: ["Elevação", (v) => `${v}%`],
+};
+
+function SubtitleStylePanel() {
+  const { style, save } = useSubtitleStyle();
+  const set = (patch: Partial<SubtitleStyle>) => save({ ...style, ...patch });
+  return (
+    <div className="zp-substyle">
+      <SubtitlePresets style={style} onChange={save} />
+      {(Object.keys(LIMITS) as (keyof typeof LIMITS)[]).map((key) => {
+        const [min, max, step] = LIMITS[key];
+        const [label, show] = STEP_LABELS[key];
+        return (
+          <div className="zp-step" key={key}>
+            <span>{label}</span>
+            <button
+              aria-label={`${label} menos`}
+              disabled={style[key] <= min}
+              onClick={() => set({ [key]: Math.max(min, style[key] - step) })}
+            >
+              −
+            </button>
+            <output>{show(style[key])}</output>
+            <button
+              aria-label={`${label} mais`}
+              disabled={style[key] >= max}
+              onClick={() => set({ [key]: Math.min(max, style[key] + step) })}
+            >
+              +
+            </button>
+          </div>
+        );
+      })}
+      <div className="zp-swatches" role="radiogroup" aria-label="Cor">
+        {SUBTITLE_COLORS.map((color) => (
+          <button
+            key={color}
+            role="radio"
+            aria-checked={style.color === color}
+            aria-label={`Cor ${color}`}
+            style={{ background: color }}
+            onClick={() => set({ color })}
+          />
+        ))}
+      </div>
+      <div className="zp-fonts">
+        {(
+          [
+            ["sans", "Sans"],
+            ["serif", "Serif"],
+            ["mono", "Mono"],
+          ] as const
+        ).map(([font, label]) => (
+          <button
+            key={font}
+            aria-pressed={style.font === font}
+            onClick={() => set({ font })}
+          >
+            {label}
+          </button>
+        ))}
+        <button
+          aria-pressed={style.bold}
+          aria-label="Negrito"
+          onClick={() => set({ bold: !style.bold })}
+        >
+          <b>B</b>
+        </button>
+        <button
+          aria-pressed={style.italic}
+          aria-label="Itálico"
+          onClick={() => set({ italic: !style.italic })}
+        >
+          <i>I</i>
+        </button>
+      </div>
+    </div>
   );
 }
 
