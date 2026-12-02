@@ -253,6 +253,7 @@ export function Nav({
           </button>
         )}
         {[
+          ["definicoes", "Definições"],
           ["conta", "Conta"],
           ["addons", "Add-ons"],
           ...(user?.role === "admin" ? [["admin", "Administração"]] : []),

@@ -1,4 +1,5 @@
 import { SearchHost } from "../features/shell/components/UniversalSearch";
+import { AppPreferences } from "../features/shell/components/AppPreferences";
 import { ZeusLoader, ActivityIndicator } from "../shared/components/ZeusLoader";
 import React, { Component, Suspense, lazy, type ReactNode } from "react";
 import {
@@ -20,6 +21,7 @@ const Player = lazy(() => import("../features/cinema/pages/Player"));
 const TV = lazy(() => import("../features/tv/pages/TV"));
 const Addons = lazy(() => import("../features/addons/pages/Addons"));
 const Account = lazy(() => import("../features/account/pages/Account"));
+const Settings = lazy(() => import("../features/settings/pages/Settings"));
 const Admin = lazy(() => import("../features/admin/pages/Admin"));
 const States = lazy(() => import("../features/motor/pages/States"));
 const Guide = lazy(() => import("../features/design-guide/pages/Guide"));
@@ -95,6 +97,7 @@ const root = createRootRoute({
       >
         <>
           <SearchHost />
+          <AppPreferences />
           <ActivityIndicator />
           <Outlet />
         </>
@@ -125,6 +128,7 @@ const screens: {
   { path: "/tv", component: TV },
   { path: "/addons", component: Addons },
   { path: "/conta", component: Account },
+  { path: "/definicoes", component: Settings },
   { path: "/admin", component: Admin, admin: true },
   { path: "/estados", component: States },
   { path: "/guia", component: Guide },

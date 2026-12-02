@@ -1,0 +1,84 @@
+/* Remote and keyboard focus: a ring that reads from across the room. */
+html[data-input] :focus-visible,
+html[data-input="pad"] :focus {
+  outline: 3px solid #7de3f0 !important;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 8px #7de3f022;
+}
+html[data-input]
+  :is(.tv-channel, .tv-poster, .tv-portal, .tv-episode):focus-visible,
+html[data-input="pad"]
+  :is(.tv-channel, .tv-poster, .tv-portal, .tv-episode):focus {
+  transform: scale(1.04);
+  z-index: 2;
+}
+html[data-motion="reduce"] *,
+html[data-motion="reduce"] *::before,
+html[data-motion="reduce"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+.z-keys-help {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: grid;
+  place-items: center;
+  background: #000a;
+  backdrop-filter: blur(6px);
+}
+.z-keys-help > div {
+  width: min(420px, calc(100vw - 32px));
+  padding: 20px;
+  border-radius: 22px;
+  background: #0f1517f2;
+  border: 1px solid #ffffff1c;
+  color: #e9ecef;
+  box-shadow: 0 30px 90px #000c;
+}
+.z-keys-help header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.z-keys-help h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.z-keys-help button {
+  border: 1px solid #ffffff1c;
+  background: #ffffff09;
+  color: inherit;
+  border-radius: 99px;
+  width: 34px;
+  height: 34px;
+  cursor: pointer;
+}
+.z-keys-help dl {
+  margin: 14px 0 8px;
+}
+.z-keys-help dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid #ffffff12;
+  font-size: 13px;
+}
+.z-keys-help dd {
+  margin: 0;
+}
+.z-keys-help kbd {
+  font-family: inherit;
+  font-size: 11px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid #ffffff2a;
+}
+.z-keys-help p {
+  margin: 8px 0 0;
+  color: #8d949c;
+  font-size: 12px;
+}
