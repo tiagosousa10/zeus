@@ -1,6 +1,7 @@
 import type { Context } from "hono";
 import { z } from "zod";
 import * as service from "../services/vod.js";
+import { findSources } from "../services/sources.js";
 
 const vodSection = z.enum(["movie", "series"]);
 const searchQuery = z.object({
@@ -57,3 +58,24 @@ export const extra = (section: "movie" | "series") => async (c: Context) =>
   );
 export const history = async (c: Context) =>
   c.json(await service.history(c.get("member").id, c.req.param("listId")!));
+export const sources = async (c: Context) => {
+  const section = z
+    .enum(["live", "movie", "series"])
+    .safeParse(c.req.param("section"));
+  const episode = z
+    .string()
+    .max(200)
+    .optional()
+    .safeParse(c.req.query("episode"));
+  if (!section.success || !episode.success) return bad(c);
+  if (section.data === "series" && !episode.data) return bad(c);
+  return c.json(
+    await findSources(
+      c.get("member").id,
+      c.req.param("listId")!,
+      section.data,
+      c.req.param("id")!,
+      episode.data,
+    ),
+  );
+};

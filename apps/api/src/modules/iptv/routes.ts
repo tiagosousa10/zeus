@@ -11,6 +11,7 @@ import {
   extra,
   history,
   searchTitles,
+  sources,
   versions,
 } from "./controllers/vod.js";
 import { Hono } from "hono";
@@ -29,6 +30,7 @@ iptvRoutes.get("/lists/:listId/:section/hidden", listHiddenItems);
 iptvRoutes.get("/lists/:listId/history", history);
 iptvRoutes.get("/lists/:listId/:section/discover", discover);
 iptvRoutes.get("/lists/:listId/:section/tmdb-search", searchTitles);
+iptvRoutes.get("/lists/:listId/:section/:id/sources", sources);
 for (const section of ["movie", "series"] as const) {
   iptvRoutes.get(`/lists/:listId/${section}/:id/versions`, versions(section));
   iptvRoutes.get(`/lists/:listId/${section}/:id/extra`, extra(section));
