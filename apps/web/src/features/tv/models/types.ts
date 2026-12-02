@@ -6,6 +6,13 @@ export type {
   TVEpisode,
   TVMovieDetail,
   TVSeriesDetail,
+  TVDiscover,
+  DiscoverHero,
+  TVExtra,
+  TVExtraResult,
+  TMDBCandidate,
+  TitleVersion,
+  HistoryEntry,
 } from "../../../../../../packages/contracts/iptv";
 export type { TVListPrefs } from "../../../../../../packages/contracts/tv-preferences";
 import type { Section } from "../../../../../../packages/contracts/iptv";
@@ -71,6 +78,8 @@ export interface TVView {
   detailId?: string;
   guide?: boolean;
   recordings?: boolean;
+  /** Movies and series the member played. */
+  history?: boolean;
 }
 export interface Programme {
   channel?: string;

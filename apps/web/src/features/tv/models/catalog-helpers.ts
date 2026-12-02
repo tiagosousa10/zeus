@@ -1,5 +1,11 @@
 import { flushSync } from "react-dom";
+import { canResume } from "../../../shared/player/models";
 import type { SearchEntry, TVListPrefs } from "./types";
+
+type Progress = TVListPrefs["progress"][string];
+/** Finished once 95% was watched, as the player does. */
+export const isWatched = (p?: Progress) =>
+  !!p && p.duration > 0 && p.position >= p.duration * 0.95;
 export function recentItems<
   T extends { id: string; name: string; added?: number },
 >(items: T[]): T[] {
@@ -34,8 +40,7 @@ export function continueItems(
       return type === section &&
         entry &&
         p.duration > 0 &&
-        p.position > 0 &&
-        p.position / p.duration < 0.95 &&
+        canResume(p.position, p.duration) &&
         (section !== "series" || episodeId)
         ? [{ key, entry, episodeId, progress: p }]
         : [];
@@ -54,10 +59,51 @@ export function openWithTransition(action: () => void) {
   else action();
 }
 
-export function resumePosition(progress?: TVListPrefs["progress"][string]) {
+export function resumePosition(progress?: Progress) {
   return progress &&
     progress.duration > 0 &&
-    progress.position / progress.duration < 0.95
-    ? Math.max(0, progress.position)
+    canResume(progress.position, progress.duration)
+    ? progress.position
     : 0;
+}
+
+/** Where a series continues: the episode played last, or the next one once it was finished. */
+export function nextEpisode<
+  T extends { season: number; number: number; id: string },
+>(
+  episodes: T[],
+  progress: TVListPrefs["progress"],
+  seriesId: string,
+): { episode: T; resume: number } | undefined {
+  const ordered = orderedEpisodes(episodes);
+  const saved = (e: T) => progress[`series:${seriesId}:${e.id}`];
+  let last = -1;
+  ordered.forEach((e, i) => {
+    if (
+      saved(e) &&
+      (last < 0 || saved(e).updatedAt > saved(ordered[last]).updatedAt)
+    )
+      last = i;
+  });
+  if (last >= 0 && !isWatched(saved(ordered[last])))
+    return {
+      episode: ordered[last],
+      resume: resumePosition(saved(ordered[last])),
+    };
+  const after =
+    ordered[last + 1] ??
+    ordered.find((e) => !isWatched(saved(e))) ??
+    ordered[0];
+  return after && { episode: after, resume: 0 };
+}
+
+/** True for list titles such as "Episódio 4" or "Série S01E04" that say nothing. */
+export function isGenericEpisodeTitle(title: string, seriesName: string) {
+  const rest = title
+    .toLocaleLowerCase("pt-PT")
+    .replace(seriesName.toLocaleLowerCase("pt-PT"), "")
+    .replace(/s\d{1,2}\s*e\d{1,3}/gi, "")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+  return !rest || /^(epis[oó]dio|episode|ep)?\s*\d+$/.test(rest);
 }
