@@ -30,3 +30,5 @@ export const playRemux = (c: Context) => {
   if (!time.success) return c.json({ error: "Pedido inválido." }, 400);
   return playback.playRemux(playbackRequest(c), time.data);
 };
+export const multiLimits = (c: Context) =>
+  playback.multiLimits(c.get("member").id, c.req.param("listId")!);
