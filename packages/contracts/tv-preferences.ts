@@ -33,6 +33,14 @@ export const DEFAULT_DISCOVER_ROWS: DiscoverRow[] = [
   "recent",
   "genres",
 ];
+export const MULTI_LAYOUTS = ["2", "1+2", "2x2", "1+3", "3x2", "1+5"] as const;
+export type MultiLayout = (typeof MULTI_LAYOUTS)[number];
+/** The last multi-screen session: layout, channel per screen and the one heard. */
+export interface MultiSession {
+  layout: MultiLayout;
+  screens: (string | null)[];
+  focus: number;
+}
 /** Most manual TMDB choices kept per list. */
 export const MAX_TMDB_MATCHES = 2000;
 /** Most channels a member keeps in the watch history of one list. */
@@ -56,6 +64,7 @@ export interface TVListPrefs {
   tmdbMatch?: Record<string, number>;
   /** Language whose version of a title comes first. */
   versionLanguage?: string;
+  multi?: MultiSession;
   progress: Record<
     string,
     { position: number; duration: number; updatedAt: number }
@@ -177,6 +186,22 @@ export function prefsFor(
         )
         .slice(0, MAX_TMDB_MATCHES),
     ) as Record<string, number>;
+  const multi = raw.multi as Partial<MultiSession> | undefined;
+  if (
+    multi &&
+    MULTI_LAYOUTS.includes(multi.layout as MultiLayout) &&
+    Array.isArray(multi.screens) &&
+    multi.screens.length <= 6 &&
+    multi.screens.every((id) => id === null || typeof id === "string") &&
+    Number.isInteger(multi.focus) &&
+    (multi.focus as number) >= 0 &&
+    (multi.focus as number) < 6
+  )
+    out.multi = {
+      layout: multi.layout as MultiLayout,
+      screens: [...multi.screens],
+      focus: multi.focus as number,
+    };
   if (
     typeof raw.versionLanguage === "string" &&
     /^[A-Z]{2,3}$/.test(raw.versionLanguage)
