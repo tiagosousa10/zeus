@@ -94,10 +94,43 @@ export function maskedSource(url: string) {
     return "";
   }
 }
+/** The OpenSubtitles password never leaves the server; the client only learns it is set. */
+export function publicPreferences(preferences: unknown) {
+  const p = (preferences ?? {}) as Record<string, unknown>;
+  const os = p.openSubtitles as Record<string, unknown> | undefined;
+  if (!os || typeof os !== "object") return p;
+  const { password, ...rest } = os;
+  return { ...p, openSubtitles: { ...rest, passwordSet: !!password } };
+}
+
+/** Keeps the stored OpenSubtitles password when an update leaves it out. */
+export function mergePreferences(previous: unknown, next: unknown) {
+  const before = (previous ?? {}) as Record<string, unknown>;
+  const after = { ...((next ?? {}) as Record<string, unknown>) };
+  const os = after.openSubtitles as Record<string, unknown> | undefined;
+  if (os && typeof os === "object") {
+    const { passwordSet: _passwordSet, ...rest } = os;
+    const previous = before.openSubtitles as
+      Record<string, unknown> | undefined;
+    // A password belongs to its username; a new user needs its own.
+    after.openSubtitles =
+      rest.password === undefined &&
+      previous?.password &&
+      rest.username &&
+      rest.username === previous.username
+        ? { ...rest, password: previous.password }
+        : rest;
+  }
+  return after;
+}
+
 export function publicState<T extends { iptv: unknown }>(state: T) {
   const lists = state.iptv as Record<string, unknown>[];
   return {
     ...state,
+    preferences: publicPreferences(
+      (state as { preferences?: unknown }).preferences,
+    ),
     iptv: lists.map((list): PublicIPTVList => ({
       id: String(list.id),
       name: String(list.name),

@@ -14,7 +14,7 @@ export function srtToVtt(text: string) {
 }
 
 // Muitas legendas antigas vêm em Windows-1252; um UTF-8 inválido denuncia-o.
-function decode(bytes: ArrayBuffer) {
+export function decodeSubtitle(bytes: ArrayBuffer) {
   try {
     return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
   } catch {
@@ -84,7 +84,7 @@ export const subtitleFile = async (
       maxBytes: 3 * 1024 * 1024,
     });
     if (!response.ok) throw new Error();
-    return srtToVtt(decode(await response.arrayBuffer()));
+    return srtToVtt(decodeSubtitle(await response.arrayBuffer()));
   } catch {
     throw new DomainError("upstream", {
       error: "Não foi possível obter esta legenda.",
