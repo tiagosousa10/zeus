@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTV } from "../hooks/state";
 import { tvAPI } from "../services/data";
 import { toggleFavorite } from "../models/helpers";
+import { catchupTarget, inArchive } from "./CatchupDialog";
 import type { TVChannel } from "../models/types";
 
 const DAY = 86_400_000;
@@ -147,6 +148,21 @@ export function LivePreview({
                         restantes
                       </small>
                     </>
+                  )}
+                  {inArchive(channel, p, now) && (
+                    <button
+                      className="tv-preview-rewind"
+                      onClick={() =>
+                        tv.play(
+                          catchupTarget(
+                            { ...channel, archiveDays: channel.archiveDays! },
+                            p,
+                          ),
+                        )
+                      }
+                    >
+                      ↺ Ver desde o início
+                    </button>
                   )}
                   {p.description && (
                     <p

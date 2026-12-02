@@ -1,3 +1,4 @@
+import { m3uCatchup, type M3UCatchup } from "../models/catchup.js";
 import { createHash } from "node:crypto";
 import {
   channelTags,
@@ -27,6 +28,7 @@ interface Entry {
   url: string;
   categoryId: string;
   id: string;
+  catchup?: M3UCatchup;
 }
 
 function sectionOf(path: string, group: string): Section {
@@ -52,12 +54,16 @@ function parse(text: string, base: string): Entry[] {
   const seen = new Set<string>();
   let pending: Omit<Entry, "section" | "url" | "categoryId" | "id"> | null =
     null;
+  let header: Record<string, string> = {};
+  const attributes = (line: string) =>
+    Object.fromEntries(
+      [...line.matchAll(/([\w-]+)="([^"]*)"/g)].map((m) => [m[1], m[2]]),
+    ) as Record<string, string>;
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
-    if (line.startsWith("#EXTINF:")) {
-      const attrs = Object.fromEntries(
-        [...line.matchAll(/([\w-]+)="([^"]*)"/g)].map((m) => [m[1], m[2]]),
-      );
+    if (line.startsWith("#EXTM3U")) header = attributes(line);
+    else if (line.startsWith("#EXTINF:")) {
+      const attrs = attributes(line);
       const bare = line.replace(/[\w-]+="[^"]*"/g, (m) => " ".repeat(m.length));
       const comma = bare.indexOf(",");
       pending = {
@@ -65,6 +71,7 @@ function parse(text: string, base: string): Entry[] {
         group: attrs["group-title"] || "Outros",
         logo: attrs["tvg-logo"] || undefined,
         epgId: attrs["tvg-id"] || undefined,
+        catchup: m3uCatchup(attrs, header),
       };
     } else if (line && !line.startsWith("#") && pending) {
       try {
@@ -134,6 +141,7 @@ export function normalizeM3U(
     tags: channelTags(e.name),
     adult: isAdult(e.name),
     source: e.url,
+    ...(e.catchup ? { archiveDays: e.catchup.days, catchup: e.catchup } : {}),
   }));
 
   const movie: TVMovie[] = of("movie").map((e) => {

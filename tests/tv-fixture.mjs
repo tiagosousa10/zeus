@@ -46,6 +46,8 @@ export async function tvFixture(page, { media, largeSearch = false } = {}) {
     added: now - i,
     container: "mp4",
     adult: false,
+    // The first live channels keep a week of catch-up.
+    ...(section === "live" && i < 5 ? { archiveDays: 7 } : {}),
   });
   const items = Object.fromEntries(
     ["live", "movie", "series"].map((s) => [
@@ -61,6 +63,49 @@ export async function tvFixture(page, { media, largeSearch = false } = {}) {
     mode = "mp4",
     compatibilityAvailable = false,
     failedPlay = false;
+  // Recordings live in memory for the page's lifetime.
+  const recordings = [];
+  await page.route("**/api/recordings**", async (route) => {
+    const u = new URL(route.request().url());
+    const method = route.request().method();
+    requests.push({ path: u.pathname, query: u.search, method });
+    const id = u.pathname.split("/")[3];
+    if (u.pathname === "/api/recordings" && method === "POST") {
+      const body = route.request().postDataJSON();
+      const recording = {
+        id: `r${recordings.length + 1}`,
+        ...body,
+        status: body.start <= Date.now() ? "recording" : "scheduled",
+        size: 0,
+      };
+      recordings.push(recording);
+      return route.fulfill({ status: 201, json: { recording } });
+    }
+    if (u.pathname.endsWith("/stop")) {
+      const index = recordings.findIndex((r) => r.id === id);
+      if (recordings[index]?.status === "scheduled")
+        recordings.splice(index, 1);
+      else if (recordings[index])
+        recordings[index] = {
+          ...recordings[index],
+          status: "completed",
+          size: 2_500_000_000,
+        };
+      return route.fulfill({ json: { stopped: true } });
+    }
+    if (method === "DELETE") {
+      recordings.splice(
+        recordings.findIndex((r) => r.id === id),
+        1,
+      );
+      return route.fulfill({ json: { deleted: true } });
+    }
+    if (u.pathname.endsWith("/file"))
+      return media
+        ? media(route)
+        : route.fulfill({ status: 404, body: "No media fixture" });
+    return route.fulfill({ json: recordings });
+  });
   await page.route("**/api/iptv/**", async (route) => {
     const u = new URL(route.request().url()),
       p = u.pathname;
@@ -160,6 +205,12 @@ export async function tvFixture(page, { media, largeSearch = false } = {}) {
       json = p.endsWith("/empty")
         ? []
         : [
+            {
+              title: "Jornal da Tarde",
+              start: now - 5400000,
+              stop: now - 1200000,
+              description: "Edição da tarde",
+            },
             {
               title: "Guia exclusivo do canal",
               start: now - 1200000,
@@ -295,6 +346,7 @@ export async function tvFixture(page, { media, largeSearch = false } = {}) {
   });
   return {
     ...member,
+    recordings,
     requests,
     starts,
     stops,

@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zeus · Catch-up e gravações (TIA-761)</title>
+<style>
+:root{--tv:#7de3f0;--ink:#f5f5f7;--dim:#b2b7c0;--mute:#8d9ba3;--line:#ffffff1c;--card:#0f1517;--glass:rgba(22,26,28,.82);--font:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:#f7f7f5;color:#1d1d1f;font-family:var(--font);padding:28px 24px 60px}
+header.doc small{letter-spacing:.3em;font-size:11px;text-transform:uppercase;color:#555}
+header.doc h1{font-size:26px;margin:8px 0 4px;letter-spacing:-.02em}
+header.doc p{margin:0 0 18px;color:#555;font-size:14px}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+.tabs button{font:inherit;font-size:14px;padding:9px 16px;border-radius:99px;border:1px solid #ddd;background:#fff;cursor:pointer}
+.tabs button[aria-pressed=true]{background:#1d1d1f;color:#fff;border-color:#1d1d1f}
+.note{max-width:1100px;font-size:13px;color:#444;margin:14px 0 0;line-height:1.55}
+.note b{color:#111}
+
+.stage{position:relative;max-width:1360px;min-height:900px;border-radius:18px;overflow:hidden;color:var(--ink);background:
+ radial-gradient(60% 40% at 10% 0%,rgba(19,69,83,.55),transparent 70%),radial-gradient(50% 40% at 100% 0%,rgba(83,30,37,.45),transparent 70%),#04070a;box-shadow:0 18px 55px #0003;font-size:14px}
+button{font:inherit;color:inherit;cursor:pointer}
+.pill{border:1px solid var(--line);background:#ffffff09;border-radius:99px;padding:8px 15px;color:#c8cbd1;font-size:13px;white-space:nowrap}
+.pill.on{background:var(--tv);color:#06191c;border-color:var(--tv);font-weight:650}
+.pill.ghost{background:transparent}
+.ib{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:#ffffff09;display:inline-grid;place-items:center;color:#c8cbd1;flex:none}
+.ib.on{color:var(--tv)}
+.topnav{display:flex;align-items:center;gap:14px;padding:16px 30px;background:#0c1416cc;border-bottom:1px solid #ffffff10}
+.topnav b{letter-spacing:.45em;font-size:15px;margin-right:16px}
+.seg{display:flex;gap:4px;padding:4px;border:1px solid var(--line);border-radius:99px}
+.seg span{padding:7px 14px;border-radius:99px;font-size:13px;color:var(--dim)}
+.seg span.on{background:#f5f5f7;color:#111;font-weight:600}
+.grow{flex:1}
+.search{border:1px solid var(--line);border-radius:12px;padding:8px 14px;color:var(--dim);font-size:13px;min-width:170px}
+.main{padding:20px 30px 30px}
+.eyebrow{font:600 10px/1 ui-monospace,Menlo,monospace;letter-spacing:.3em;color:var(--tv);text-transform:uppercase}
+h2.big{font-size:44px;letter-spacing:-.04em;margin:8px 0 18px;font-weight:800}
+.row{display:flex;align-items:center;gap:8px}
+.logo{width:38px;height:38px;border-radius:10px;background:#ffffff14;border:1px solid #ffffff12;display:grid;place-items:center;font-weight:800;font-size:11px;flex:none}
+.num{width:26px;text-align:right;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums;flex:none}
+.bar{height:3px;border-radius:3px;background:#ffffff1f;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--tv)}
+.star{color:var(--mute)}
+.star.on{color:var(--tv)}
+.badge{font-size:10px;font-weight:700;letter-spacing:.05em;padding:3px 7px;border-radius:6px;border:1px solid #7de3f055;background:#7de3f017;color:var(--tv)}
+.badge::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--tv);margin-right:5px;vertical-align:1px}
+.soon{font-size:10px;font-weight:700;letter-spacing:.04em;padding:2px 6px;border-radius:5px;background:#ffffff14;color:var(--mute);margin-left:6px;text-transform:uppercase}
+
+/* Workspace */
+.ws{display:grid;grid-template-columns:230px minmax(0,1fr) 400px;border:1px solid #ffffff14;border-radius:22px;background:#0b1113cc;min-height:600px;overflow:hidden}
+.ws>section{padding:18px;border-right:1px solid #ffffff10;min-width:0}
+.ws>section:last-child{border-right:0;background:#0d1416}
+.portal{display:flex;align-items:center;gap:10px;padding:10px 10px;border-radius:12px;font-size:14px}
+.portal small{margin-left:auto;color:var(--mute);font-size:11px;font-family:ui-monospace,Menlo,monospace}
+.portal.on{background:#ffffff0d;border:1px solid #7de3f040}
+.portal.group{color:var(--dim)}
+.sep{height:1px;background:#ffffff10;margin:10px 0}
+.toolbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.select{border:1px solid var(--line);border-radius:99px;padding:8px 14px;font-size:13px;color:var(--dim);background:#ffffff09}
+.ch{display:flex;align-items:center;gap:12px;padding:9px 10px;border-radius:14px;border:1px solid transparent}
+.ch:hover{background:#ffffff08}
+.ch.sel{background:#7de3f00f;border-color:#7de3f040}
+.ch .t{flex:1;min-width:0}
+.ch .t b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ch .t span{display:block;font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:2px 0 5px}
+.ch .t .bar{width:70%}
+.ch.playing b{color:var(--tv)}
+.count{font-size:12px;color:var(--mute);margin-left:auto}
+.preview{position:relative;aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:linear-gradient(180deg,#1d3236,#2f4a48 50%,#121c1c);border:1px solid #ffffff14}
+.preview svg{position:absolute;inset:auto 0 0 0;width:100%;height:65%}
+.preview .over{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:10px;background:linear-gradient(#0007,transparent 35%,transparent 60%,#000a)}
+.pv-title{display:flex;align-items:center;gap:10px;margin:14px 0 6px}
+.pv-title b{font-size:20px;letter-spacing:-.02em}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 14px}
+.daytabs{display:flex;gap:4px;margin-bottom:8px}
+.prog{display:grid;grid-template-columns:52px 1fr;gap:10px;padding:9px 8px;border-radius:12px;font-size:13px}
+.prog time{color:var(--mute);font-variant-numeric:tabular-nums}
+.prog b{font-weight:600}
+.prog p{margin:4px 0 0;color:var(--dim);font-size:12px;line-height:1.45}
+.prog.now{background:#7de3f00d;border:1px solid #7de3f030}
+.prog.past{opacity:.6}
+.prog .meta{display:flex;align-items:center;gap:8px;margin-top:4px;font-size:12px;color:var(--dim)}
+
+/* Sort menu / context */
+.pop{position:absolute;background:var(--glass);backdrop-filter:blur(26px);border:1px solid #ffffff1f;border-radius:16px;padding:8px;box-shadow:0 20px 60px #000a;z-index:3;min-width:230px}
+.pop button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;background:transparent;padding:9px 10px;border-radius:10px;font-size:13px}
+.pop button:hover{background:#ffffff12}
+.pop button.sel{color:var(--tv)}
+.pop .chk{width:14px}
+.toast{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);background:var(--glass);backdrop-filter:blur(20px);border:1px solid #ffffff1f;border-radius:14px;padding:12px 16px;font-size:13px;display:flex;gap:12px;align-items:center;box-shadow:0 20px 50px #000a}
+.toast button{border:0;background:transparent;color:var(--tv);font-weight:650}
+
+/* Player panel */
+.player{position:absolute;inset:0;background:#000}
+.player .scene{position:absolute;inset:0;background:radial-gradient(60% 50% at 40% 30%,#c9b98a44,transparent 70%),linear-gradient(180deg,#1d3236,#2f4a48 45%,#121c1c)}
+.player .scene svg{position:absolute;inset:auto 0 0 0;width:100%;height:70%}
+.player .top{position:absolute;left:24px;right:440px;top:20px;display:flex;align-items:center;gap:12px}
+.player .top b{font-size:18px}
+.player .top span{font-size:12px;color:#e2e2e6cc;display:block}
+.player .bot{position:absolute;left:24px;right:440px;bottom:20px}
+.side{position:absolute;top:0;right:0;bottom:0;width:410px;background:var(--glass);backdrop-filter:blur(28px);border-left:1px solid #ffffff1a;padding:18px;display:flex;flex-direction:column;gap:10px}
+.side h3{margin:0;font-size:18px}
+.side .ch{border-radius:12px}
+
+/* Guide */
+.days{display:flex;gap:6px;overflow:auto;padding-bottom:4px}
+.days .pill{padding:7px 12px}
+.days .pill small{display:block;font-size:10px;opacity:.75}
+.ginfo{display:grid;grid-template-columns:320px 1fr;gap:18px;border:1px solid #ffffff14;border-radius:20px;background:#0b1113cc;padding:14px;margin:14px 0}
+.ginfo .preview{aspect-ratio:16/9}
+.ginfo h3{margin:4px 0 4px;font-size:22px;letter-spacing:-.02em}
+.ginfo p{margin:6px 0;color:var(--dim);line-height:1.5;font-size:13px;max-width:640px}
+.grid{position:relative;border:1px solid #ffffff12;border-radius:18px;overflow:hidden;background:#090e10}
+.ghead{display:grid;grid-template-columns:210px 1fr;border-bottom:1px solid #ffffff12;font-size:12px;color:var(--mute)}
+.ghead .ctl{display:flex;gap:4px;align-items:center;padding:8px 8px}
+.ghead .ctl .pill{padding:5px 8px;font-size:11px}
+.ticks{position:relative;height:40px}
+.ticks span{position:absolute;top:13px;transform:translateX(-50%)}
+.grow-row{display:grid;grid-template-columns:210px 1fr;border-bottom:1px solid #ffffff0c;height:58px}
+.gch{display:flex;align-items:center;gap:10px;padding:0 12px;font-size:13px;border-right:1px solid #ffffff0c}
+.gch b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lane{position:relative}
+.blk{position:absolute;top:6px;bottom:6px;border-radius:12px;border:1px solid #ffffff14;background:#121a1d;padding:7px 10px;font-size:12px;overflow:hidden;white-space:nowrap}
+.blk time{display:block;color:var(--mute);font-size:11px}
+.blk b{font-weight:600}
+.blk.past{opacity:.55}
+.blk.onair{border-color:#7de3f055;background:#10201f}
+.blk.sel{outline:2px solid var(--tv);outline-offset:-2px}
+.blk.noinfo{background:repeating-linear-gradient(135deg,#ffffff06 0 8px,transparent 8px 16px);color:var(--mute);border-style:dashed}
+.nowline{position:absolute;top:0;bottom:0;width:2px;background:#ff5a4e;z-index:2}
+.nowline::before{content:"";position:absolute;top:-1px;left:-4px;width:10px;height:10px;border-radius:50%;background:#ff5a4e}
+
+/* Manage */
+.modal{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:760px;max-width:calc(100% - 40px);background:#111719;border:1px solid #ffffff1a;border-radius:28px;padding:26px;box-shadow:0 30px 90px #000c}
+.modal h3{font-size:26px;margin:0 0 6px;letter-spacing:-.02em}
+.modal p.lead{margin:0 0 14px;color:var(--dim)}
+.item{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid #ffffff14;border-radius:16px;margin-bottom:8px;background:#ffffff05}
+.item .t{flex:1}
+.item .t small{display:block;color:var(--mute);font-size:12px;margin-top:2px}
+.dimmed{position:absolute;inset:0;background:#000b;backdrop-filter:blur(6px)}
+.field{border:1px solid #ffffff1f;border-radius:12px;padding:11px 14px;color:var(--dim);background:#0b1012;font-size:13px}
+.toggle{width:42px;height:24px;border-radius:99px;background:var(--tv);position:relative;flex:none}
+.toggle::after{content:"";position:absolute;top:3px;right:3px;width:18px;height:18px;border-radius:50%;background:#0b1214}
+.cover{display:flex;align-items:center;gap:12px;margin-top:12px;font-size:13px;color:var(--dim)}
+.cover .bar{flex:1;height:6px}
+h4{margin:18px 0 8px;font-size:14px}
+[hidden]{display:none!important}
+
+.rec{color:#ff5a4e}
+.badge.rec,.badge.rew{border-color:#ff5a4e55;background:#ff5a4e17;color:#ff8a80}
+.badge.rec::before{background:#ff5a4e;animation:pulse 1.4s infinite}
+.badge.rew{border-color:#ffd27a55;background:#ffd27a14;color:#ffd27a}
+.badge.rew::before{display:none}
+@keyframes pulse{50%{opacity:.3}}
+.arch{font-size:11px;color:#ffd27a}
+.group h4{margin:18px 0 8px;font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--mute)}
+.recrow{display:grid;grid-template-columns:110px 1fr auto auto;gap:14px;align-items:center;padding:10px 12px;border:1px solid #ffffff14;border-radius:16px;background:#ffffff05;margin-bottom:8px}
+.thumbs{aspect-ratio:16/9;border-radius:10px;background:linear-gradient(135deg,#355a5e,#1a2a2c);position:relative;overflow:hidden}
+.thumbs i{position:absolute;left:0;bottom:0;height:3px;background:#ff5a4e}
+.recrow b{display:block;font-size:15px}
+.recrow small{color:var(--dim);font-size:12px}
+.stat{display:flex;gap:26px;margin:4px 0 18px;color:var(--dim);font-size:13px}
+.stat strong{display:block;color:#fff;font-size:22px;font-weight:600}
+.dlg{position:absolute;left:50%;top:40px;transform:translateX(-50%);width:640px;max-width:calc(100% - 40px);background:#111719;border:1px solid #ffffff1a;border-radius:26px;padding:22px;box-shadow:0 30px 90px #000c}
+.dlg h3{margin:0 0 4px;font-size:22px}
+.cu{display:grid;grid-template-columns:60px 1fr auto;gap:12px;align-items:center;padding:10px;border-radius:14px}
+.cu:hover{background:#ffffff0a}
+.cu time{color:var(--mute);font-variant-numeric:tabular-nums}
+.cu p{margin:3px 0 0;color:var(--dim);font-size:12px}
+.blk .arch{position:absolute;right:8px;top:6px}
+.player .top{right:24px}
+.player .bot{right:24px}
+</style>
+</head>
+<body>
+<header class="doc">
+ <small>Zeus / TIA-761 · Fase C · Catch-up e gravações</small>
+ <h1>O que já passou, quando te der jeito.</h1>
+ <p>Fluxos da Zus Player no estilo actual da TV do Zeus. Mockups sem dados reais.</p>
+</header>
+<nav class="tabs" id="tabs"></nav>
+<section class="stage" id="stage"></section>
+<p class="note" id="note"></p>
+<script>
+const scene=`<svg viewBox="0 0 1600 600" preserveAspectRatio="none"><path d="M0 420L260 230 420 330 640 120 860 300 1060 190 1300 330 1600 220V600H0z" fill="#3e5a57"/><path d="M0 480L300 360 560 450 820 330 1100 440 1400 360 1600 420V600H0z" fill="#26393a"/><path d="M0 560C400 470 900 520 1600 480V600H0z" fill="#121c1c"/></svg>`;
+const nav=`<div class="topnav"><b>ZEUS</b><div class="seg"><span>Cinema</span><span class="on">TV</span></div><div class="seg"><span class="on">Ao vivo</span><span>Séries</span><span>Filmes</span></div><span class="grow"></span><span class="search">⌕ Pesquisar ⌘K</span></div>`;
+const sub=(on)=>`<div class="row" style="gap:8px;margin-bottom:6px">${['Portais','Guia','Gravações'].map(t=>`<button class="pill ${t===on?'on':''}">${t}</button>`).join('')}</div>`;
+const player=(mode)=>`<div class="player"><div class="scene">${scene}</div>
+<div class="top"><span class="logo">RTP</span><div><b>RTP1 · ${mode==='rew'?'Jornal da Tarde':'Telejornal'}</b><span>${mode==='rew'?'Hoje · 13:00–14:05 · desde o início':'21:00–22:00 · A seguir: Grande Entrevista'}</span></div><span class="grow"></span>${mode==='rew'?'<span class="badge rew">↺ A REVER</span><button class="pill">● Voltar ao direto</button>':mode==='rec'?'<span class="badge">EM DIRETO</span><span class="badge rec">A GRAVAR · 12:34</span>':'<span class="badge">EM DIRETO</span>'}<span class="ib">✕</span></div>
+<div class="bot">${mode==='rew'?`<div class="row" style="font-size:12px;color:var(--dim);gap:12px;margin-bottom:10px"><span>13:00</span><div class="bar" style="flex:1;height:5px"><i style="width:38%"></i></div><span>14:05</span><b style="color:#fff">24:51 / 1:05:00</b></div><div class="row" style="gap:16px;font-size:18px"><span>❚❚</span><span>−10</span><span>+10</span><span>🔊</span><span class="grow"></span><span>CC</span><span>⚙</span><span>⛶</span></div>`:`<div class="row" style="font-size:12px;color:var(--dim);gap:12px;margin-bottom:10px"><span>21:00</span><div class="bar" style="flex:1;height:4px"><i style="width:57%"></i></div><span>22:00</span><b style="color:#fff">26 min restantes</b></div><div class="row" style="gap:16px;font-size:18px"><span>▲</span><span>▼</span><span>🔊</span><span style="font-size:13px">21:34</span><span class="grow"></span><span class="${mode==='rec'?'rec':''}" title="Gravar">●</span><span title="Ver desde o início">⏮</span><span title="Ver de novo">↺</span><span>☰</span><span>⚙</span><span>⛶</span></div>`}</div></div>`;
+const cu=[['13:00','1h 05','Jornal da Tarde','Edição da tarde com a actualidade nacional e internacional.'],['14:05','55 min','Praça da Alegria','Entretenimento em directo do Porto.'],['15:00','2h','Tarde é Sua',''],['17:00','1h','Portugal em Direto','Reportagens de todo o país.'],['20:00','1h','Telejornal','']];
+const states=[
+{id:'catchup',label:'Ver de novo (catch-up)',html:()=>player('live')+`<div class="dimmed"></div><div class="dlg"><div class="row"><div style="flex:1"><h3>Ver de novo · RTP1</h3><small style="color:var(--dim)">Disponível até 7 dias para trás</small></div><span class="ib">✕</span></div>
+<div class="row" style="margin:14px 0">${['Hoje','Ontem','Sáb 28','Sex 27','Qui 26','Qua 25','Ter 24'].map((d,i)=>`<button class="pill ${i===0?'on':''}">${d}</button>`).join('')}</div>
+${cu.map(c=>`<div class="cu"><time>${c[0]}</time><div><b>${c[2]}</b><p>${c[1]}${c[3]?' · '+c[3]:''}</p></div><button class="pill">▶ Ver</button></div>`).join('')}</div>`,
+ note:'<b>Ver de novo</b> (botão ↺ no leitor, na pré-visualização e no guia) só aparece em canais que o fornecedor arquiva (Xtream <code>tv_archive</code>, M3U <code>catchup</code>). Separadores por dia, do mais recente para o mais antigo, até ao limite do canal (ex.: 7 dias); cada programa já começado abre no leitor desde o início. Vazio: «Nada para rever neste canal de momento.»'},
+{id:'rewind',label:'Leitor a rever',html:()=>player('rew'),
+ note:'<b>A rever</b>: etiqueta «↺ A REVER» em vez de «Em direto», barra de progresso do programa inteiro (início–fim), pausa, ±10 s e saltos na barra. Cada salto pede ao fornecedor um novo ponto de partida (com uma pequena espera para agrupar cliques). «Voltar ao direto» regressa à emissão. ↑/↓ continua a mudar de canal (volta ao direto do canal escolhido). Programa ainda a decorrer: a barra acaba no «agora».'},
+{id:'guide',label:'Guia com catch-up e gravar',html:()=>{const x=t=>((t-19)/4)*100;const fmt=t=>`${String(Math.floor(t)).padStart(2,'0')}:${String(Math.round((t%1)*60)).padStart(2,'0')}`;const blk=(s,e,txt,cls='',arch=false)=>`<div class="blk ${cls}" style="left:${x(s)}%;width:calc(${x(e)-x(s)}% - 4px)"><time>${fmt(s)}–${fmt(e)}</time><b>${txt}</b>${arch?'<span class="arch">↺</span>':''}${cls.includes('recd')?'<span class="arch" style="color:#ff5a4e">●</span>':''}</div>`;
+ const rows=[['1','RTP1',[[19,20,'Portugal em Direto','past',1],[20,21,'Jornal da Tarde','past sel',1],[21,22,'Telejornal','onair'],[22,23.1,'Grande Entrevista','recd']]],['2','RTP2',[[19,21.25,'Documentário: Açores','onair'],[21.25,23,'Cinema europeu']]],['3','SIC',[[19,20,'Notícias','past',1],[20,21.5,'Jornal da Noite','onair'],[21.5,23,'Novela']]]];
+ return nav+`<div class="main">${sub('Guia')}<h2 class="big" style="margin-bottom:10px">Guia</h2>
+ <div class="ginfo"><div class="preview">${scene}</div><div><div class="row"><span class="badge rew">↺ JÁ PASSOU</span><span style="font-size:12px;color:var(--dim)">RTP1 · Hoje 20:00–21:00</span></div><h3>Jornal da Tarde</h3><p>Edição da tarde com a actualidade nacional e internacional.</p><div class="actions"><button class="pill on">↺ Ver desde o início</button><button class="pill">★ Favorito</button></div></div></div>
+ <div class="ginfo" style="grid-template-columns:1fr"><div><div class="row"><span class="badge" style="border-color:#ffffff22;background:#ffffff0a;color:var(--dim)">MAIS LOGO</span><span style="font-size:12px;color:var(--dim)">RTP1 · Hoje 22:00–23:06</span></div><h3>Grande Entrevista</h3><div class="actions"><button class="pill on" style="background:#ff5a4e;border-color:#ff5a4e;color:#fff">● Gravar</button><span style="font-size:12px;color:var(--dim)">Grava de 21:59 a 23:08 · margem de 1 min antes e 2 depois</span></div></div></div>
+ <div class="grid"><div class="ghead"><div class="ctl"><button class="pill">‹ 1 h</button><button class="pill">Agora</button><button class="pill">1 h ›</button></div><div class="ticks">${[19,19.5,20,20.5,21,21.5,22,22.5].map(t=>`<span style="left:${x(t)}%">${fmt(t)}</span>`).join('')}</div></div>
+ <div style="position:relative">${rows.map(r=>`<div class="grow-row"><div class="gch"><span class="num">${r[0]}</span><span class="logo">${r[1].slice(0,3)}</span><b>${r[1]}</b>${r[0]!=='2'?'<span class="arch" style="margin-left:auto">↺ 7d</span>':''}</div><div class="lane">${r[2].map(b=>blk(...b)).join('')}</div></div>`).join('')}<div class="nowline" style="left:calc(210px + (100% - 210px) * ${x(21.57)/100})"></div></div></div></div>`},
+ note:'No <b>guia</b>, canais com arquivo mostram «↺ 7d» e os programas passados um ↺. Seleccionar um programa passado → «↺ Ver desde o início». Programa a decorrer: «Ver agora» e «Ver desde o início». Programa futuro: <b>«● Gravar»</b> agenda (1 min antes, 2 min depois) e o bloco fica marcado com ● vermelho; voltar a carregar cancela. Na <b>pré-visualização do Workspace</b>, os programas passados ganham o mesmo «↺ Ver desde o início».'},
+{id:'record',label:'Gravar no leitor',html:()=>player('rec'),
+ note:'<b>● Gravar</b> no leitor grava o canal já (até ao fim do programa actual, ou até carregares outra vez). Etiqueta «A GRAVAR · mm:ss» a pulsar. A gravação corre no Motor onde ele estiver — no <b>servidor</b> quando usas a web, <b>neste Mac</b> na app desktop — e continua mesmo que feches o leitor. Se a lista só permite uma ligação, o Zeus avisa antes de começar.'},
+{id:'recordings',label:'Gravações',html:()=>nav+`<div class="main">${sub('Gravações')}<h2 class="big" style="margin-bottom:6px">Gravações</h2><div class="stat"><span><strong>6</strong>gravações</span><span><strong>4,2 GB</strong>em uso</span><span><strong>1</strong>a gravar agora</span></div>
+<div class="group"><h4>A gravar</h4><div class="recrow"><div class="thumbs"><i style="width:40%"></i></div><div><b>Benfica × Porto <span class="badge rec">A GRAVAR</span></b><small>SPT1 · hoje 20:28 → 22:32 · 52 min gravados · 1,1 GB</small></div><span></span><button class="pill">■ Parar</button></div></div>
+<div class="group"><h4>Agendadas</h4><div class="recrow"><div class="thumbs"></div><div><b>Grande Entrevista</b><small>RTP1 · hoje 21:59 → 23:08</small></div><span></span><button class="pill">Cancelar</button></div></div>
+<div class="group"><h4>Concluídas</h4>${[['Telejornal','RTP1 · ontem 20:00 · 1h 02','1,3 GB'],['Documentário: Açores','RTP2 · sáb 28 · 2h 15','1,6 GB']].map(r=>`<div class="recrow"><div class="thumbs"></div><div><b>${r[0]}</b><small>${r[1]} · ${r[2]}</small></div><button class="pill on">▶ Ver</button><button class="pill">Apagar</button></div>`).join('')}</div>
+<div class="group"><h4>Falhadas</h4><div class="recrow"><div class="thumbs"></div><div><b>Novela</b><small>SIC · sex 27 · o fornecedor recusou a ligação (limite de ligações)</small></div><span></span><button class="pill">Apagar</button></div></div></div>`,
+ note:'<b>Gravações</b> é um separador novo da TV (ao lado de Portais e Guia): a gravar (parar), agendadas (cancelar), concluídas (ver no leitor do Zeus, apagar) e falhadas (motivo legível). Mostra quantas há e o espaço usado. As gravações são privadas de cada Membro; o ficheiro fica no disco do Motor (servidor ou Mac). Ver uma gravação usa o leitor normal, com barra de progresso e retoma.'}
+];
+const tabs=document.getElementById('tabs'),stage=document.getElementById('stage'),note=document.getElementById('note');
+function show(id){const s=states.find(x=>x.id===id);stage.innerHTML=s.html();note.innerHTML=s.note;[...tabs.children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===id));history.replaceState(null,'','#'+id)}
+states.forEach(s=>{const b=document.createElement('button');b.textContent=s.label;b.dataset.id=s.id;b.onclick=()=>show(s.id);tabs.append(b)});
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(states.some(s=>s.id===h))show(h)});
+show(states.some(s=>s.id===location.hash.slice(1))?location.hash.slice(1):'catchup');
+</script>
+</body>
+</html>

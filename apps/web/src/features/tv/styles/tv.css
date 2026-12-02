@@ -1924,3 +1924,138 @@
 .tv-guide-fill {
   align-items: flex-start;
 }
+
+/* Phase C: catch-up and recordings. */
+.tv-guide-archive {
+  display: block;
+  font-size: 11px;
+  color: #ffd27a;
+  margin-top: 2px;
+}
+.tv-guide-mark {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  font-size: 11px;
+  color: #ffd27a;
+}
+.tv-guide-mark--rec {
+  color: #ff5a4e;
+  right: 22px;
+}
+.tv-app .tv-record {
+  color: #ff8a80;
+  border-color: #ff5a4e55;
+}
+.tv-app .tv-record:not(.is-on) {
+  background: #ff5a4e;
+  border-color: #ff5a4e;
+  color: #fff;
+}
+.tv-app .tv-preview-rewind {
+  margin-top: 6px;
+  padding: 5px 10px;
+  font-size: 12px;
+  color: #ffd27a;
+  border-color: #ffd27a40;
+}
+.tv-recordings h1 {
+  font-size: clamp(36px, 5vw, 60px);
+  letter-spacing: -0.04em;
+  margin: 10px 0 8px;
+}
+.tv-recordings-stats {
+  display: flex;
+  gap: 28px;
+  flex-wrap: wrap;
+  color: #b2b7c0;
+  font-size: 13px;
+  margin-bottom: 18px;
+}
+.tv-recordings-stats strong {
+  display: block;
+  color: #fff;
+  font-size: 22px;
+  font-weight: 600;
+}
+.tv-recordings-group h2 {
+  margin: 22px 0 10px;
+  font-size: 12px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #8d9ba3;
+}
+.tv-recording {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  margin-bottom: 8px;
+  border: 1px solid #ffffff14;
+  border-radius: 18px;
+  background: #ffffff05;
+}
+.tv-recording > div:not(.tv-recording-actions) {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+.tv-recording small {
+  color: #b2b7c0;
+  font-size: 12px;
+}
+.tv-recording-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.tv-rec-badge {
+  margin-left: 8px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 3px 7px;
+  border-radius: 6px;
+  color: #ff8a80;
+  background: #ff5a4e17;
+  border: 1px solid #ff5a4e55;
+}
+.tv-catchup-hint {
+  color: #b2b7c0;
+  margin-top: 0;
+}
+.tv-catchup-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.tv-catchup-list li {
+  display: grid;
+  grid-template-columns: 56px 1fr auto;
+  gap: 12px;
+  align-items: center;
+  padding: 10px;
+  border-radius: 14px;
+}
+.tv-catchup-list li:hover {
+  background: #ffffff0a;
+}
+.tv-catchup-list time {
+  color: #8d9ba3;
+  font-variant-numeric: tabular-nums;
+}
+.tv-catchup-list small {
+  display: block;
+  color: #b2b7c0;
+  font-size: 12px;
+  margin-top: 2px;
+}
+@media (max-width: 760px) {
+  .tv-recording {
+    flex-wrap: wrap;
+  }
+}

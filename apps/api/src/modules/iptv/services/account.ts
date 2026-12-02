@@ -1,3 +1,9 @@
+import {
+  catchupWindow,
+  m3uCatchupUrl,
+  xtreamTimeshiftUrl,
+  type M3UCatchup,
+} from "../models/catchup.js";
 import type {
   IPTVList,
   TVCatalog,
@@ -6,12 +12,19 @@ import type {
 
 export interface Account {
   formats: ("m3u8" | "ts")[];
+  /** Provider clock zone, needed to address timeshift archives. */
+  timezone?: string;
   maxConnections?: number;
   activeConnections?: number;
   expiresAt?: number;
 }
 export type Target =
-  | { section: "live"; id: string; compatibility?: boolean }
+  | {
+      section: "live";
+      id: string;
+      compatibility?: boolean;
+      catchup?: { start: number; duration: number };
+    }
   | { section: "movie"; id: string }
   | { section: "series"; id: string; episodeId: string };
 export type Upstream = {
@@ -57,6 +70,38 @@ export function upstreamFor(
   if (target.section === "live") {
     const channel = catalog.live.items.find((c) => c.id === target.id);
     if (!channel) return undefined;
+    if (target.catchup) {
+      const window = catchupWindow(
+        target.catchup,
+        channel.archiveDays,
+        Date.now(),
+      );
+      if (!window) return undefined;
+      const url = m3u
+        ? channel.source && channel.catchup
+          ? m3uCatchupUrl(
+              channel.source,
+              channel.catchup as M3UCatchup,
+              window.start,
+              window.duration,
+            )
+          : undefined
+        : xtreamTimeshiftUrl(
+            origin,
+            user,
+            pass,
+            target.id,
+            window.start,
+            window.duration,
+            account.timezone,
+          );
+      if (!url) return undefined;
+      if (isHls(url))
+        return target.compatibility
+          ? undefined
+          : { url, kind: "hls", container: "m3u8" };
+      return { url, kind: "ts", container: "ts" };
+    }
     if (m3u) {
       const source = m3uUpstream(target, channel.source, undefined);
       return target.compatibility && source?.kind !== "ts" ? undefined : source;

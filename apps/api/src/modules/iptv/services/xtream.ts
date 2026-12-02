@@ -1,3 +1,4 @@
+import { xtreamArchiveDays } from "../models/catchup.js";
 import {
   channelTags,
   cleanFolderName,
@@ -137,6 +138,7 @@ export function normalizeXtreamCatalog(
       epgId: str(r.epg_channel_id),
       tags: channelTags(name),
       adult: isAdult(name),
+      archiveDays: xtreamArchiveDays(r),
     });
   }
   const movie: TVMovie[] = [];

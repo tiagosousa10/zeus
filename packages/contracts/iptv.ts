@@ -20,6 +20,10 @@ export interface TVChannel {
   tags: ChannelTag[];
   adult: boolean;
   source?: string;
+  /** Days the provider keeps for catch-up; absent when it keeps none. */
+  archiveDays?: number;
+  /** M3U catch-up rules; the template may carry credentials, so never public. */
+  catchup?: { mode: string; days: number; source?: string };
 }
 export interface TVMovie {
   id: string;

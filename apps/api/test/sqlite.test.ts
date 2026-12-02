@@ -68,7 +68,7 @@ test("SQLite persists types, constraints and schema across restart", async () =>
     assert.equal(row.active, false);
     assert.equal(row.createdAt.getTime(), initial.createdAt.getTime());
     assert.equal(statSync(file).mode & 0o777, 0o600);
-    assert.equal((await local.query("PRAGMA user_version"))[0].user_version, 1);
+    assert.equal((await local.query("PRAGMA user_version"))[0].user_version, 2);
   } finally {
     await local.close();
     rmSync(dir, { recursive: true, force: true });
