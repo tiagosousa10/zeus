@@ -10,7 +10,7 @@ import { NOT_AVAILABLE } from "../models/errors.js";
 import { prefsFor } from "../models/prefs.js";
 import { parsedTitle } from "../models/titles.js";
 import { visibleItem, visibleItems, visibleTitles } from "../models/views.js";
-import { getCatalog, getSeries } from "./cache.js";
+import { cachedCatalog, cachedSeries, getCatalog, getSeries } from "./cache.js";
 import { findList } from "./lists.js";
 
 const MAX_SOURCES = 8;
@@ -59,7 +59,9 @@ export async function findSources(
           state as { tv?: Record<string, unknown> },
           list.id,
         );
-        const other = await getCatalog(memberId, list);
+        // Other lists are never downloaded here: only what is already cached counts.
+        const other = await cachedCatalog(memberId, list);
+        if (!other) return [];
         const base = { listId: list.id, listName: list.name };
         if (section === "live") {
           const channel = item as TVChannel;
@@ -85,7 +87,7 @@ export async function findSources(
             .slice(0, 2)
             .map((m) => ({ ...base, id: m.id, name: m.name }));
         for (const series of matches.slice(0, 2)) {
-          const detail = await getSeries(memberId, list, series.id);
+          const detail = await cachedSeries(memberId, list, series.id);
           const ep = detail?.seasons
             .flatMap((s) => s.episodes)
             .find(
