@@ -62,7 +62,9 @@ export async function tvFixture(page, { media, largeSearch = false } = {}) {
     guideError = false,
     mode = "mp4",
     compatibilityAvailable = false,
-    failedPlay = false;
+    failedPlay = false,
+    limitedPlay = false,
+    multiScreens = 4;
   // Recordings live in memory for the page's lifetime.
   const recordings = [];
   await page.route("**/api/recordings**", async (route) => {
@@ -129,6 +131,17 @@ export async function tvFixture(page, { media, largeSearch = false } = {}) {
       starts.push(body);
       const token = `${mode}-${starts.length}`;
       if (body.id === "slow") await new Promise((r) => setTimeout(r, 1500));
+      if (limitedPlay && body.screen !== undefined) {
+        limitedPlay = false;
+        return route.fulfill({
+          status: 429,
+          json: {
+            error:
+              "A tua lista permite 2 ligações ao mesmo tempo. Fecha um ecrã para abrir outro.",
+            limit: 2,
+          },
+        });
+      }
       if (failedPlay) {
         failedPlay = false;
         return route.fulfill({
@@ -145,6 +158,8 @@ export async function tvFixture(page, { media, largeSearch = false } = {}) {
         url: `/api/iptv/play/${token}/${playbackMode === "hls" ? "index.m3u8" : playbackMode === "mpegts" ? "stream.ts" : playbackMode === "remux" ? "remux" : "file.mp4"}`,
         remux: playbackMode === "remux",
       };
+    } else if (p.endsWith("/multi")) {
+      json = { screens: multiScreens };
     } else if (/\/live\/hidden$/.test(p)) {
       json = (member.getState().tv?.fixture?.hiddenItems?.live ?? []).map(
         (id) => ({ id, name: `Canal ${id}`, category: "Portugal" }),
@@ -473,6 +488,8 @@ export async function tvFixture(page, { media, largeSearch = false } = {}) {
     setMode: (v) => (mode = v),
     setCompatibilityAvailable: (v) => (compatibilityAvailable = v),
     failNextPlay: () => (failedPlay = true),
+    limitNextScreen: () => (limitedPlay = true),
+    setMultiScreens: (v) => (multiScreens = v),
     setGuideError: (v) => (guideError = v),
   };
 }
