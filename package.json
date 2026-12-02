@@ -35,6 +35,7 @@
     "format:check": "prettier --check .",
     "check": "npm run format:check && npm run lint && npm run typecheck && npm test && npm run build",
     "test:tv-layouts": "node tests/tv-layouts.mjs",
+    "test:settings": "node tests/phase-g.mjs",
     "test:epg-performance": "tsx --test apps/api/test/performance/*.test.ts"
   },
   "dependencies": {
