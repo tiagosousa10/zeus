@@ -1,6 +1,8 @@
 .settings-page .st-layout {
   display: grid;
   grid-template-columns: 260px minmax(0, 1fr);
+  /* The app header is fixed; the page starts below it. */
+  padding-top: var(--nav-h, 72px);
   min-height: calc(100dvh - 90px);
   max-width: 1280px;
   margin: 0 auto;
@@ -9,9 +11,9 @@
   border-right: 1px solid #ffffff12;
   padding: 22px 16px;
   position: sticky;
-  top: 80px;
+  top: calc(var(--nav-h, 72px) + 8px);
   align-self: start;
-  max-height: calc(100dvh - 100px);
+  max-height: calc(100dvh - var(--nav-h, 72px) - 16px);
   overflow: auto;
 }
 .st-side input,
