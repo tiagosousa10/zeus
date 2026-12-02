@@ -126,3 +126,24 @@ test("catalog preferences keep only valid sorts, rows, matches and languages", (
     true,
   );
 });
+
+test("the last multi-screen session is kept only when valid", () => {
+  const ok = prefsFor(
+    { tv: { l: { multi: { layout: "1+5", screens: ["1", null], focus: 1 } } } },
+    "l",
+  );
+  assert.deepEqual(ok.multi, { layout: "1+5", screens: ["1", null], focus: 1 });
+  for (const multi of [
+    { layout: "4x4", screens: [], focus: 0 },
+    { layout: "2", screens: [1], focus: 0 },
+    { layout: "2", screens: [], focus: 6 },
+  ])
+    assert.equal(prefsFor({ tv: { l: { multi } } }, "l").multi, undefined);
+  assert.equal(
+    tvListPrefs.safeParse({
+      ...defaultPrefs(),
+      multi: { layout: "2x2", screens: Array(7).fill(null), focus: 0 },
+    }).success,
+    false,
+  );
+});

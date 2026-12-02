@@ -12,6 +12,7 @@ import type {
 import type { PlaybackSession } from "../models/playback-helpers";
 import type { GuideGrid } from "../models/guide-helpers";
 import { api } from "../../../shared/services/api";
+export { ApiError } from "../../../shared/services/api";
 import type {
   LiveSort,
   VodSort,
@@ -94,7 +95,7 @@ export const tvAPI = {
     id: string,
     target: PlaybackTarget,
     signal?: AbortSignal,
-    options: { compatibility?: boolean } = {},
+    options: { compatibility?: boolean; screen?: number } = {},
   ) =>
     api<PlaybackSession>(listPath(id) + "/play", {
       method: "POST",
@@ -104,6 +105,9 @@ export const tvAPI = {
         id: target.id,
         ...(target.section === "live" && options.compatibility
           ? { compatibility: true }
+          : {}),
+        ...(target.section === "live" && options.screen !== undefined
+          ? { screen: options.screen }
           : {}),
         ...(target.episodeId ? { episodeId: target.episodeId } : {}),
         ...(target.section === "live" && target.catchup
@@ -210,6 +214,8 @@ export const tvAPI = {
       `${listPath(id)}/${section}/tmdb-search?${new URLSearchParams({ q })}`,
       { signal },
     ),
+  multi: (id: string, signal?: AbortSignal) =>
+    api<{ screens: number }>(listPath(id) + "/multi", { signal }),
   history: (id: string, signal?: AbortSignal) =>
     api<HistoryEntry[]>(listPath(id) + "/history", { signal }),
   search: (id: string, signal?: AbortSignal) =>

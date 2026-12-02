@@ -80,6 +80,8 @@ export interface TVView {
   recordings?: boolean;
   /** Movies and series the member played. */
   history?: boolean;
+  /** Several live channels at once. */
+  multi?: boolean;
 }
 export interface Programme {
   channel?: string;

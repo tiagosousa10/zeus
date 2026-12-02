@@ -484,6 +484,41 @@ test("playback starts through the API and HLS never reveals the provider", async
     (await a(activeAfterStop.body.url.replace(/^\/api/, ""))).status,
     200,
   );
+  // Multi-screen: each screen keeps its own session within the list's limit.
+  await a(`/iptv/play/${activeAfterStop.body.token}/stop`, {}, "POST");
+  const limits = await a("/iptv/lists/l1/multi");
+  assert.equal(limits.status, 200, limits.text);
+  assert.equal(limits.body.screens, 1);
+  const screen0 = await a("/iptv/lists/l1/play", {
+    section: "live",
+    id: "101",
+    screen: 0,
+  });
+  assert.equal(screen0.status, 200, screen0.text);
+  const screen1 = await a("/iptv/lists/l1/play", {
+    section: "live",
+    id: "102",
+    screen: 1,
+  });
+  assert.deepEqual(
+    [screen1.status, screen1.body.limit],
+    [429, 1],
+    "a second screen exceeds a one-connection list",
+  );
+  const again = await a("/iptv/lists/l1/play", {
+    section: "live",
+    id: "102",
+    screen: 0,
+  });
+  assert.equal(again.status, 200, "a screen may change its own channel");
+  assert.equal(findSession(screen0.body.token, boot.body.user.id), "ended");
+  assert.equal(
+    (await a("/iptv/lists/l1/play", { section: "live", id: "101", screen: 6 }))
+      .status,
+    400,
+  );
+  await a(`/iptv/play/${again.body.token}/stop`, {}, "POST");
+  assert.equal((await a("/iptv/lists/nope/multi")).status, 404);
   const mp4 = await a("/iptv/lists/l1/play", { section: "movie", id: "201" });
   assert.deepEqual(
     [mp4.body.type, mp4.body.remux, mp4.body.url],

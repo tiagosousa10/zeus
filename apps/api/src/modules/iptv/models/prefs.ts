@@ -13,6 +13,7 @@ import {
   LIVE_SORTS,
   MAX_TMDB_MATCHES,
   MAX_WATCHED,
+  MULTI_LAYOUTS,
   VOD_SORTS,
 } from "../../../../../../packages/contracts/tv-preferences.js";
 export type {
@@ -54,6 +55,14 @@ export const tvListPrefs = z
         z.number().int().min(0),
       )
       .refine((r) => Object.keys(r).length <= MAX_TMDB_MATCHES)
+      .optional(),
+    multi: z
+      .object({
+        layout: z.enum(MULTI_LAYOUTS),
+        screens: z.array(z.string().max(200).nullable()).max(6),
+        focus: z.number().int().min(0).max(5),
+      })
+      .strict()
       .optional(),
     versionLanguage: z
       .string()

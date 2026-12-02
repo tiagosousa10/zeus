@@ -10,6 +10,7 @@ import {
   createSession,
   endSession,
   findSession,
+  openSessions,
   setSessionClock,
 } from "../src/modules/iptv/services/sessions.js";
 
@@ -135,4 +136,18 @@ test("clearing sessions aborts active streams and runs cleanup once", () => {
   assert.equal(s.signal.aborted, true);
   assert.equal(cleanups, 1);
   assert.equal(findSession(s.token, "u1"), undefined);
+});
+
+test("screens keep their own sessions and count towards the list", () => {
+  const main = createSession("u1", "l9", up, acc);
+  const one = createSession("u1", "l9", up, acc, undefined, 0);
+  const two = createSession("u1", "l9", up, acc, undefined, 1);
+  assert.equal(findSession(main.token, "u1"), main);
+  assert.equal(openSessions("u1", "l9"), 3);
+  assert.equal(openSessions("u1", "l9", 1), 2, "the replaced screen is free");
+  const swapped = createSession("u1", "l9", up, acc, undefined, 1);
+  assert.equal(findSession(two.token, "u1"), "ended");
+  assert.equal(findSession(one.token, "u1"), one);
+  assert.equal(swapped.screen, 1);
+  assert.equal(openSessions("u2", "l9"), 0);
 });

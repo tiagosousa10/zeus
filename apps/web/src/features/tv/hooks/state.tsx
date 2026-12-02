@@ -56,7 +56,8 @@ function useTVState() {
     [previewSlot, setPreviewSlot] = useState<HTMLElement | null>(null),
     [modal, setModal] = useState<"search" | "folders" | "lists" | null>(null),
     [error, setError] = useState(""),
-    [searchInFolder, setSearchInFolder] = useState(false);
+    [searchInFolder, setSearchInFolder] = useState(false),
+    [multiChannel, setMultiChannel] = useState<string>();
   const lists = member.state.iptv,
     list = lists.find((l) => l.id === chosen) || lists[0],
     listId = list?.id || "";
@@ -217,6 +218,15 @@ function useTVState() {
     previewSlot,
     setPreviewSlot,
     stop: () => setTarget(null),
+    /** Opens the multi-screen view, the channel playing now on the first screen. */
+    openMulti: (channelId?: string) => {
+      setTarget(null);
+      setMultiChannel(channelId);
+      navigate({ section: "live", multi: true });
+    },
+    /** Channel the player handed to the multi-screen view, read once on opening. */
+    multiChannel,
+    clearMultiChannel: () => setMultiChannel(undefined),
     openDetail: (section: Section, id: string) =>
       navigate({ section, detailId: id }),
     modal,

@@ -1,4 +1,4 @@
-import type { PlaybackTarget } from "../models/playback.js";
+import { MAX_SCREENS, type PlaybackTarget } from "../models/playback.js";
 import type { PlaybackRequest } from "../models/playback-request.js";
 import { safeStream } from "../../../lib/safe-fetch.js";
 import { upstreamFor, type Upstream } from "../services/account.js";
@@ -12,6 +12,7 @@ import {
   createSession,
   endSession,
   findSession,
+  openSessions,
   type PlaySession,
 } from "../services/sessions.js";
 import type { IPTVList } from "../../../../../../packages/contracts/iptv.js";
@@ -297,6 +298,17 @@ export const stopPlayback = (c: PlaybackRequest) => {
   return json({ stopped: true });
 };
 
+const screenLimit = (maxConnections?: number) =>
+  Math.min(MAX_SCREENS, maxConnections ?? MAX_SCREENS);
+
+/** How many channels the multi-screen view may play for this list. */
+export const multiLimits = async (memberId: string, listId: string) => {
+  const found = await findList(memberId, listId);
+  if (!found) return json({ error: "Lista IPTV não encontrada." }, 404);
+  const account = await getAccount(memberId, found.list).catch(() => undefined);
+  return json({ screens: screenLimit(account?.maxConnections) });
+};
+
 export const startPlayback = async (
   c: PlaybackRequest,
   target: PlaybackTarget,
@@ -304,7 +316,8 @@ export const startPlayback = async (
   const userId = c.memberId;
   const found = await findList(userId, c.listId!);
   if (!found) return json({ error: "Lista IPTV não encontrada." }, 404);
-  const key = userId + ":" + found.list.id;
+  const screen = target.section === "live" ? target.screen : undefined;
+  const key = `${userId}:${found.list.id}:${screen ?? "main"}`;
   const generation = Symbol();
   starts.set(key, generation);
   try {
@@ -334,12 +347,25 @@ export const startPlayback = async (
       });
     if (starts.get(key) !== generation || c.signal.aborted)
       return json({ error: ENDED }, 409);
+    if (
+      screen !== undefined &&
+      openSessions(userId, found.list.id, screen) >=
+        screenLimit(account.maxConnections)
+    )
+      return json(
+        {
+          error: `A tua lista permite ${screenLimit(account.maxConnections)} ligações ao mesmo tempo. Fecha um ecrã para abrir outro.`,
+          limit: screenLimit(account.maxConnections),
+        },
+        429,
+      );
     const s = createSession(
       userId,
       found.list.id,
       upstream,
       account,
       secretsFor(found.list, upstream),
+      screen,
     );
     if (compatible) s.compatibility = true;
     const { type, path, remux } = compatible

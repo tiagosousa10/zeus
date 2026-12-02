@@ -5,6 +5,8 @@ export interface PlaySession {
   token: string;
   userId: string;
   listId: string;
+  /** Multi-screen cell; the main player has none. */
+  screen?: number;
   upstream: Upstream;
   compatibility?: boolean;
   account: Account;
@@ -72,13 +74,16 @@ export function createSession(
   upstream: Upstream,
   account: Account,
   secrets: PlaySession["secrets"] = { credentials: [], hosts: [] },
+  screen?: number,
 ): PlaySession {
   sweep();
+  // Each screen replaces only what it was playing.
   for (const e of entries.values()) {
     if (
       !e.session.ended &&
       e.session.userId === userId &&
-      e.session.listId === listId
+      e.session.listId === listId &&
+      e.session.screen === screen
     )
       finish(e);
   }
@@ -87,6 +92,7 @@ export function createSession(
     token: randomBytes(32).toString("base64url"),
     userId,
     listId,
+    ...(screen === undefined ? {} : { screen }),
     upstream,
     account,
     signal: controller.signal,
@@ -104,6 +110,27 @@ export function createSession(
     resourceIds: new Map(),
   });
   return session;
+}
+
+/** Sessions a member has open on a list, other than the one a screen will replace. */
+export function openSessions(
+  userId: string,
+  listId: string,
+  replacing?: number,
+): number {
+  sweep();
+  let count = 0;
+  for (const e of entries.values()) {
+    const s = e.session;
+    if (
+      !s.ended &&
+      s.userId === userId &&
+      s.listId === listId &&
+      (replacing === undefined || s.screen !== replacing)
+    )
+      count++;
+  }
+  return count;
 }
 
 export function findSession(
