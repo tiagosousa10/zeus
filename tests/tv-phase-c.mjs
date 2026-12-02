@@ -88,7 +88,12 @@ try {
     .filter({ hasText: "Jornal da Tarde" })
     .getByRole("button", { name: "▶ Ver" })
     .click();
-  await expect.poll(() => lastStart(fixture)?.catchup?.duration).toBe(4200);
+  // The start is aligned to the minute, so up to 59 s more than the programme.
+  await expect
+    .poll(() => lastStart(fixture)?.catchup?.duration ?? 0)
+    .toBeGreaterThanOrEqual(4200);
+  assert.ok(lastStart(fixture).catchup.duration < 4260);
+  assert.equal(lastStart(fixture).catchup.start % 60000, 0);
   await expect(page.getByText("↺ A rever", { exact: true })).toBeVisible();
   await expect(
     page.getByRole("slider", { name: "Posição no vídeo" }),

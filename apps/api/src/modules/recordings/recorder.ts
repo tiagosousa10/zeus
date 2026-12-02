@@ -27,7 +27,7 @@ const wait = (ms: number, signal: AbortSignal) =>
 
 /**
  * Appends a live MPEG-TS stream to a file until `until`, reconnecting when the
- * provider drops it early. Returns the bytes written.
+ * provider drops it. `attempts` bounds consecutive connections without video.
  */
 export async function captureStream({
   open,
@@ -47,7 +47,7 @@ export async function captureStream({
   onBytes?: (bytes: number) => void;
   retryDelay?: number;
   attempts?: number;
-}): Promise<number> {
+}): Promise<{ bytes: number; complete: boolean }> {
   const out = createWriteStream(file, { flags: "a" });
   let bytes = 0;
   let failures = 0;
@@ -62,6 +62,7 @@ export async function captureStream({
         if (!response.ok || !response.body)
           throw new Error(`O fornecedor respondeu ${response.status}.`);
         const reader = response.body.getReader();
+        const before = bytes;
         combined.addEventListener("abort", () => void reader.cancel(), {
           once: true,
         });
@@ -73,7 +74,9 @@ export async function captureStream({
           bytes += value.byteLength;
           onBytes(bytes);
         }
-        if (!combined.aborted) failures++;
+        // A connection that delivered video resets the budget.
+        if (bytes > before) failures = 0;
+        else if (!combined.aborted) failures++;
       } catch (error) {
         if (combined.aborted) break;
         lastError = error;
@@ -87,7 +90,7 @@ export async function captureStream({
     await new Promise<void>((resolve) => out.end(resolve));
   }
   if (!bytes && lastError) throw lastError;
-  return bytes;
+  return { bytes, complete: signal.aborted || now() >= until };
 }
 
 /** Copies the recorded MPEG-TS into a seekable MP4; keeps the TS when it cannot. */

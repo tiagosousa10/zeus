@@ -133,6 +133,7 @@ function PlaybackView({
     saveRef = useRef<(element?: HTMLVideoElement | null) => void>(() => {});
   const failure = useRef<() => void>(() => {});
   const recorded = useRef(false);
+  const catchupResume = useRef<number | null>(null);
   const [recovery] = useState(
     () => new PlaybackRecovery(() => setAttempt((x) => x + 1)),
   );
@@ -270,6 +271,11 @@ function PlaybackView({
         setLoading(true);
         setCompatibility(true);
       } else if (isChannel && recovery.fail()) {
+        // A catch-up retry resumes where the video was, not at the last seek.
+        if (catchup)
+          catchupResume.current = Math.floor(
+            playbackPosition(v.currentTime, base.current),
+          );
         setRetrying(recovery.count);
         setError("");
       } else {
@@ -314,14 +320,15 @@ function PlaybackView({
     void serializeStart(async () => {
       if (disposed) return;
       // Seeking a catch-up asks the archive for a new starting point.
+      const offset = catchupResume.current ?? catchupOffset;
       const request =
-        target.section === "live" && target.catchup && catchupOffset
+        target.section === "live" && target.catchup && offset
           ? {
               ...target,
               catchup: {
                 ...target.catchup,
-                start: target.catchup.start + catchupOffset * 1000,
-                duration: Math.max(60, target.catchup.duration - catchupOffset),
+                start: target.catchup.start + offset * 1000,
+                duration: Math.max(60, target.catchup.duration - offset),
               },
             }
           : target;
@@ -336,7 +343,7 @@ function PlaybackView({
       if (!s.url.startsWith("/api/iptv/play/"))
         throw new Error("Endereço de reprodução inválido.");
       const start = isChannel ? 0 : resumePosition();
-      base.current = catchup ? catchupOffset : s.remux ? start : 0;
+      base.current = catchup ? offset : s.remux ? start : 0;
       const url = s.url + (s.remux && start ? `?t=${start}` : "");
       if (s.type === "hls") {
         const { default: Hls } = await import("hls.js");
@@ -497,12 +504,13 @@ function PlaybackView({
     if (!v || !s) return;
     if (catchup) {
       // Clicks close together become one new request to the archive.
+      catchupResume.current = null;
       setPosition(time);
       clearTimeout(catchupSeek.current);
       catchupSeek.current = setTimeout(
         () =>
           setCatchupOffset(
-            Math.max(0, Math.min(time, (catchup.duration ?? 60) - 30)),
+            Math.floor(Math.max(0, Math.min(time, catchup.duration - 30))),
           ),
         250,
       );
@@ -587,7 +595,9 @@ function PlaybackView({
     ? dock.data?.items.find((c) => c.id === target.id)?.logo
     : undefined;
   const recordings = useRecordings();
-  const liveRecording = isLive ? recordings.active(target.id) : undefined;
+  const liveRecording = isLive
+    ? recordings.active(listId, target.id)
+    : undefined;
   const toggleRecording = () => {
     if (liveRecording) {
       void recordings.stop(liveRecording).catch(() => {});

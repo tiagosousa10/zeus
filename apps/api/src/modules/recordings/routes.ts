@@ -33,8 +33,18 @@ recordingRoutes.get("/:id/file", async (c) => {
   );
   const { size } = await stat(path);
   const range = c.req.header("range")?.match(/^bytes=(\d*)-(\d*)$/);
-  const start = range?.[1] ? Number(range[1]) : 0;
-  const end = range?.[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+  // "bytes=-500" asks for the last 500 bytes.
+  const suffix = range && !range[1] && range[2] ? Number(range[2]) : undefined;
+  const start =
+    suffix !== undefined
+      ? Math.max(0, size - suffix)
+      : range?.[1]
+        ? Number(range[1])
+        : 0;
+  const end =
+    suffix === undefined && range?.[2]
+      ? Math.min(Number(range[2]), size - 1)
+      : size - 1;
   if (range && (start >= size || start > end))
     return new Response(null, {
       status: 416,

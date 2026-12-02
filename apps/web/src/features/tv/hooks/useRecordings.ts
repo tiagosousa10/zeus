@@ -23,18 +23,20 @@ export function useRecordings() {
   });
   const refresh = () => client.invalidateQueries({ queryKey: ["recordings"] });
   const recordings = query.data ?? [];
-  const active = (channelId: string) =>
+  const pending = (r: Recording, listId: string, channelId: string) =>
+    r.listId === listId &&
+    r.channelId === channelId &&
+    (r.status === "scheduled" || r.status === "recording");
+  /** The recording of a channel happening now (just created ones included). */
+  const active = (listId: string, channelId: string, now = Date.now()) =>
     recordings.find(
-      (r) => r.channelId === channelId && r.status === "recording",
+      (r) => pending(r, listId, channelId) && r.start <= now + 60_000,
     );
-  /** The recording that covers a programme, scheduled or running. */
-  const forProgramme = (channelId: string, p: Programme) =>
+  /** The recording that overlaps a programme, scheduled or running. */
+  const forProgramme = (listId: string, channelId: string, p: Programme) =>
     recordings.find(
       (r) =>
-        r.channelId === channelId &&
-        (r.status === "scheduled" || r.status === "recording") &&
-        r.start <= p.start &&
-        r.end >= p.stop,
+        pending(r, listId, channelId) && r.start < p.stop && r.end > p.start,
     );
   async function record(input: Parameters<typeof tvAPI.record>[0]) {
     setNotice("");

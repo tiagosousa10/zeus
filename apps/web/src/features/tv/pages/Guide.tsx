@@ -383,7 +383,7 @@ export default function Guide() {
                             ↺
                           </span>
                         )}
-                        {recordings.forProgramme(c.id, p) && (
+                        {recordings.forProgramme(tv.listId, c.id, p) && (
                           <span
                             className="tv-guide-mark tv-guide-mark--rec"
                             aria-label="Gravação agendada"
@@ -487,7 +487,7 @@ function GuideInfo({
   const previewing = tv.target?.id === channel.id && tv.target.inline;
   const favorite = tv.prefs.favorites.live.includes(channel.id);
   const recordings = useRecordings();
-  const scheduled = recordings.forProgramme(channel.id, programme);
+  const scheduled = recordings.forProgramme(tv.listId, channel.id, programme);
   const future = programme.start > Date.now();
   const archived = inArchive(channel, programme);
   const left = Math.max(0, Math.round((programme.stop - Date.now()) / 60000));

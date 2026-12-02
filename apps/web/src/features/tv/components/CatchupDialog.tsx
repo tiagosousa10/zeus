@@ -34,19 +34,31 @@ export interface ArchivedChannel {
 }
 
 /** Catch-up target for a programme that has already started. */
-export function catchupTarget(channel: ArchivedChannel, p: Programme) {
+export function catchupTarget(
+  channel: ArchivedChannel,
+  p: Programme,
+  now = Date.now(),
+) {
+  // Archives are addressed by the minute; a programme on air ends at "now".
+  const start = Math.floor(p.start / 60000) * 60000;
+  const end = Math.min(p.stop, now);
   return {
     section: "live" as const,
     id: channel.id,
     title: channel.name,
     categoryId: channel.categoryId,
     catchup: {
-      start: p.start,
-      duration: Math.max(60, Math.round((p.stop - p.start) / 1000)),
+      start,
+      duration: Math.min(
+        MAX_CATCHUP,
+        Math.max(60, Math.floor((end - start) / 1000)),
+      ),
       title: p.title,
     },
   };
 }
+/** Longest catch-up the server accepts, in seconds. */
+const MAX_CATCHUP = 6 * 3600;
 /** Whether a programme can still be watched from its start. */
 export const inArchive = (
   channel: { archiveDays?: number },

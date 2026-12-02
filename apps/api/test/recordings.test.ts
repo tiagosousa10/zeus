@@ -31,20 +31,34 @@ const chunks = (parts: number[], endless = false) =>
 test("capture appends reconnections until the end time and stops on abort", async () => {
   const dir = mkdtempSync(join(tmpdir(), "zeus-capture-"));
   let opens = 0;
-  const bytes = await captureStream({
+  const first = await captureStream({
     open: async () => {
       opens++;
       return new Response(chunks([100, 50]));
     },
     file: join(dir, "a.ts"),
-    until: Date.now() + 10_000,
+    until: Date.now() + 300,
     signal: new AbortController().signal,
     retryDelay: 1,
     attempts: 3,
   });
-  assert.equal(opens, 3, "an early end reconnects up to the attempt budget");
-  assert.equal(bytes, 450);
-  assert.equal(readFileSync(join(dir, "a.ts")).length, 450);
+  assert.ok(opens > 3, "connections that deliver video keep reconnecting");
+  assert.equal(first.bytes, opens * 150);
+  assert.equal(first.complete, true);
+  assert.equal(readFileSync(join(dir, "a.ts")).length, first.bytes);
+  let empty = 0;
+  const cut = await captureStream({
+    open: async () => {
+      empty++;
+      return new Response(empty === 1 ? chunks([188]) : chunks([]));
+    },
+    file: join(dir, "d.ts"),
+    until: Date.now() + 60_000,
+    signal: new AbortController().signal,
+    retryDelay: 1,
+    attempts: 2,
+  });
+  assert.deepEqual(cut, { bytes: 188, complete: false }, "a cut is reported");
   const stop = new AbortController();
   setTimeout(() => stop.abort(), 80);
   const live = await captureStream({
@@ -53,7 +67,7 @@ test("capture appends reconnections until the end time and stops on abort", asyn
     until: Date.now() + 60_000,
     signal: stop.signal,
   });
-  assert.equal(live, 10, "stopping keeps what was captured");
+  assert.equal(live.bytes, 10, "stopping keeps what was captured");
   await assert.rejects(
     captureStream({
       open: async () => new Response("no", { status: 403 }),
@@ -158,6 +172,11 @@ test("a member schedules, records, stops, plays back and deletes a recording", a
   assert.equal(created.status, 201);
   const id = created.body.recording.id;
   assert.equal(created.body.recording.status, "scheduled");
+  assert.equal(
+    (await a("/recordings", { ...input, start: now + 1_800_000 })).status,
+    409,
+    "the same channel cannot be recorded twice at once",
+  );
   assert.equal(await tick(), 0, "not due yet");
   now += 61_000;
   assert.equal(await tick(), 1);
@@ -176,6 +195,13 @@ test("a member schedules, records, stops, plays back and deletes a recording", a
   });
   assert.equal(part.status, 206);
   assert.equal(part.headers.get("content-range"), `bytes 0-99/${done.size}`);
+  const tail = await a(`/recordings/${id}/file`, undefined, "GET", {
+    range: "bytes=-100",
+  });
+  assert.equal(
+    tail.headers.get("content-range"),
+    `bytes ${done.size - 100}-${done.size - 1}/${done.size}`,
+  );
   assert.equal((await a("/recordings/nope/file")).status, 404);
   assert.equal((await a(`/recordings/${id}`, undefined, "DELETE")).status, 200);
   assert.deepEqual((await a("/recordings")).body, []);

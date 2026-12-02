@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, rm } from "node:fs/promises";
+import { mkdir, rm, statfs } from "node:fs/promises";
 import { join } from "node:path";
 import { and, eq, inArray, lte } from "drizzle-orm";
 import { z } from "zod";
@@ -18,6 +18,10 @@ import { captureStream, finalizeRecording } from "./recorder.js";
 /** Longest single recording: a long match with extra time, or a film. */
 const MAX_LENGTH = 8 * 3600_000;
 const TICK = 15_000;
+/** Pending (scheduled or running) recordings one member may keep. */
+const MAX_PENDING = 20;
+/** Recording stops before the disk gets this full. */
+const MIN_FREE_BYTES = 2 * 1024 ** 3;
 
 export const recordingInput = z
   .object({
@@ -44,6 +48,7 @@ const dir = () => join(config.dataDir, "recordings");
 const fileBase = (row: Pick<Row, "userId" | "id">) =>
   join(dir(), row.userId, row.id);
 const active = new Map<string, AbortController>();
+const runs = new Map<string, Promise<void>>();
 let clock = () => Date.now();
 let timer: ReturnType<typeof setInterval> | undefined;
 
@@ -117,6 +122,30 @@ export async function createRecording(
   const found = await findList(userId, input.listId);
   if (!found)
     throw new DomainError("not_found", { error: "Lista IPTV não encontrada." });
+  const pending = await db
+    .select()
+    .from(recording)
+    .where(
+      and(
+        eq(recording.userId, userId),
+        inArray(recording.status, ["scheduled", "recording"]),
+      ),
+    );
+  if (pending.length >= MAX_PENDING)
+    throw new DomainError("conflict", {
+      error: `Podes ter até ${MAX_PENDING} gravações por fazer.`,
+    });
+  const overlapping = pending.some(
+    (r) =>
+      r.listId === input.listId &&
+      r.channelId === input.channelId &&
+      r.startAt.getTime() < input.end &&
+      r.endAt.getTime() > Math.max(input.start, now),
+  );
+  if (overlapping)
+    throw new DomainError("conflict", {
+      error: "Já existe uma gravação deste canal neste horário.",
+    });
   const row: Row = {
     id: randomUUID(),
     userId,
@@ -135,7 +164,7 @@ export async function createRecording(
   await db.insert(recording).values(row);
   // One connection lists cannot watch and record at the same time.
   const account = await getAccount(userId, found.list).catch(() => undefined);
-  void tick();
+  void tick().catch(() => {});
   return {
     recording: publicRecording(row),
     ...(account?.maxConnections === 1
@@ -169,6 +198,8 @@ export async function stopRecording(userId: string, id: string) {
 export async function deleteRecording(userId: string, id: string) {
   const row = await owned(userId, id);
   active.get(id)?.abort();
+  // The capture and its conversion finish first, so no file is left behind.
+  await runs.get(id);
   await db.delete(recording).where(eq(recording.id, id));
   await Promise.all(
     [".ts", ".mp4"].map((ext) => rm(fileBase(row) + ext, { force: true })),
@@ -192,30 +223,70 @@ async function update(id: string, values: Partial<Row>) {
   await db.update(recording).set(values).where(eq(recording.id, id));
 }
 
-async function run(row: Row) {
+async function freeBytes() {
+  try {
+    const stats = await statfs(dir());
+    return stats.bavail * stats.bsize;
+  } catch {
+    return Infinity;
+  }
+}
+
+function run(row: Row) {
   const controller = new AbortController();
   active.set(row.id, controller);
-  await update(row.id, { status: "recording", error: null });
+  const promise = capture(row, controller).finally(() => {
+    active.delete(row.id);
+    runs.delete(row.id);
+  });
+  runs.set(row.id, promise);
+  return promise;
+}
+
+async function capture(row: Row, controller: AbortController) {
   const base = fileBase(row);
   let lastSaved = 0;
+  let lastDiskCheck = 0;
+  let diskFull = false;
   try {
+    await update(row.id, { status: "recording", error: null });
     await mkdir(join(dir(), row.userId), { recursive: true });
+    if ((await freeBytes()) < MIN_FREE_BYTES)
+      throw new Error("Não há espaço livre suficiente no disco para gravar.");
     const open = await openChannel(row.userId, row.listId, row.channelId);
-    const bytes = await captureStream({
+    const { bytes, complete } = await captureStream({
       open,
       file: base + ".ts",
       until: row.endAt.getTime(),
       signal: controller.signal,
       now: clock,
       onBytes: (size) => {
-        if (size - lastSaved < 4 * 1024 * 1024) return;
-        lastSaved = size;
-        void update(row.id, { sizeBytes: size });
+        if (size - lastSaved >= 4 * 1024 * 1024) {
+          lastSaved = size;
+          void update(row.id, { sizeBytes: size }).catch(() => {});
+        }
+        if (size - lastDiskCheck >= 256 * 1024 * 1024) {
+          lastDiskCheck = size;
+          void freeBytes().then((free) => {
+            if (free < MIN_FREE_BYTES) {
+              diskFull = true;
+              controller.abort();
+            }
+          });
+        }
       },
     });
     if (!bytes) throw new Error("O fornecedor não enviou vídeo.");
     const { size } = await finalizeRecording(base + ".ts", base + ".mp4");
-    await update(row.id, { status: "completed", sizeBytes: size });
+    await update(row.id, {
+      status: "completed",
+      sizeBytes: size,
+      error: diskFull
+        ? "Parada: o disco ficou quase cheio."
+        : complete
+          ? null
+          : "Incompleta: o fornecedor interrompeu a emissão.",
+    });
   } catch (error) {
     await update(row.id, {
       status: "failed",
@@ -223,9 +294,7 @@ async function run(row: Row) {
         error instanceof Error && error.message
           ? error.message.slice(0, 300)
           : "A gravação falhou.",
-    });
-  } finally {
-    active.delete(row.id);
+    }).catch(() => {});
   }
 }
 
@@ -240,7 +309,7 @@ export async function tick() {
         lte(recording.startAt, new Date(clock())),
       ),
     );
-  for (const row of due) if (!active.has(row.id)) void run(row);
+  for (const row of due) if (!runs.has(row.id)) void run(row);
   return due.length;
 }
 
@@ -251,20 +320,28 @@ async function recoverInterrupted() {
     .from(recording)
     .where(inArray(recording.status, ["recording"]));
   for (const row of stale) {
-    if (active.has(row.id)) continue;
+    if (runs.has(row.id)) continue;
     const base = fileBase(row);
-    if (existsSync(base + ".ts")) {
-      const { size } = await finalizeRecording(base + ".ts", base + ".mp4");
-      await update(row.id, {
-        status: "completed",
-        sizeBytes: size,
-        error: "Interrompida: a Zeus foi fechada durante a gravação.",
-      });
-    } else
+    // One broken recording must not keep the scheduler from starting.
+    try {
+      if (existsSync(base + ".ts")) {
+        const { size } = await finalizeRecording(base + ".ts", base + ".mp4");
+        await update(row.id, {
+          status: "completed",
+          sizeBytes: size,
+          error: "Interrompida: a Zeus foi fechada durante a gravação.",
+        });
+      } else
+        await update(row.id, {
+          status: "failed",
+          error: "A Zeus foi fechada antes de a gravação começar.",
+        });
+    } catch {
       await update(row.id, {
         status: "failed",
-        error: "A Zeus foi fechada antes de a gravação começar.",
-      });
+        error: "Não foi possível recuperar a gravação.",
+      }).catch(() => {});
+    }
   }
 }
 

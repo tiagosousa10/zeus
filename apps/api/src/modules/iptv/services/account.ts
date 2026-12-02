@@ -96,9 +96,11 @@ export function upstreamFor(
             account.timezone,
           );
       if (!url) return undefined;
-      return isHls(url)
-        ? { url, kind: "hls", container: "m3u8" }
-        : { url, kind: "ts", container: "ts" };
+      if (isHls(url))
+        return target.compatibility
+          ? undefined
+          : { url, kind: "hls", container: "m3u8" };
+      return { url, kind: "ts", container: "ts" };
     }
     if (m3u) {
       const source = m3uUpstream(target, channel.source, undefined);
