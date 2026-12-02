@@ -1,3 +1,4 @@
+import { clock } from "../../../shared/models/settings";
 import { ZeusLoader } from "../../../shared/components/ZeusLoader";
 import {
   useEffect,
@@ -259,11 +260,7 @@ export function ChannelCard({
         </span>
         {next && (
           <small className="tv-channel-next" title={next.title}>
-            {new Date(next.start).toLocaleTimeString("pt-PT", {
-              hour: "2-digit",
-              minute: "2-digit",
-            })}{" "}
-            · {next.title}
+            {clock(next.start)} · {next.title}
           </small>
         )}
       </button>

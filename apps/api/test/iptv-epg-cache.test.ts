@@ -52,3 +52,10 @@ test("guide uses a one-hour memory cache, coalesces loads and isolates list/memb
   assert.equal((await getGuide("u1", list)).get("a")?.[0].title, "Edition 6");
   assert.ok(!readdirSync(process.env.ZEUS_DATA_DIR!).includes("iptv-cache"));
 });
+
+test("guide refresh follows the member's choice", async () => {
+  const { guideHours } = await import("../src/modules/iptv/services/lists.js");
+  assert.equal(guideHours({}), 1);
+  assert.equal(guideHours({ epgRefreshHours: 12 }), 12);
+  assert.equal(guideHours({ epgRefreshHours: 5 }), 1);
+});

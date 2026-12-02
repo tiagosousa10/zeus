@@ -1,3 +1,4 @@
+import { uiZoom } from "../../../shared/navigation/spatial";
 import {
   useEffect,
   useMemo,
@@ -490,8 +491,8 @@ function ScreenMenu({
       className="tv-multi-menu"
       role="menu"
       style={{
-        left: Math.min(x, innerWidth - 240),
-        top: Math.min(y, innerHeight - 240),
+        left: Math.min(x, innerWidth - 240) / uiZoom(),
+        top: Math.min(y, innerHeight - 240) / uiZoom(),
       }}
     >
       {items

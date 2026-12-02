@@ -1,3 +1,4 @@
+import { clock } from "../../../shared/models/settings";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTV } from "../hooks/state";
@@ -12,11 +13,6 @@ const DAYS = [
   { offset: 0, label: "Hoje" },
   { offset: 1, label: "Amanhã" },
 ];
-const clock = (value: number) =>
-  new Date(value).toLocaleTimeString("pt-PT", {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
 const startOfDay = (offset: number) => {
   const day = new Date();
   day.setHours(0, 0, 0, 0);

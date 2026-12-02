@@ -197,19 +197,15 @@ try {
   await page.getByRole("button", { name: /^Descarregar O caminho 2$/ }).click();
   await expect.poll(() => fixture.downloads.at(-1)?.episodeId).toBe("e1");
 
-  // Account: OpenSubtitles key, optional login and subtitle presets.
-  await page.goto("http://127.0.0.1:5200/conta#legendas");
+  // Settings: OpenSubtitles key, optional login and subtitle presets.
+  await page.goto("http://127.0.0.1:5200/definicoes#legendas");
   await page
-    .getByLabel("Chave da API", { exact: true })
-    .last()
+    .getByLabel("Chave da API do OpenSubtitles")
     .fill("abcdef0123456789abcdef01");
-  await page.getByLabel("Utilizador (opcional)").fill("tiago");
+  await page.getByLabel("Utilizador do OpenSubtitles (opcional)").fill("tiago");
+  await page.getByLabel("Palavra-passe do OpenSubtitles").fill("segredo-os");
   await page
-    .getByLabel("Palavra-passe", { exact: true })
-    .last()
-    .fill("segredo-os");
-  await page
-    .locator("#legendas")
+    .locator("#definicao-opensubtitles")
     .getByRole("button", { name: "Guardar", exact: true })
     .click();
   await expect
@@ -219,10 +215,10 @@ try {
       username: "tiago",
       password: "segredo-os",
     });
-  await page.locator("#leitor").scrollIntoViewIfNeeded();
-  await expect(
-    page.locator("#leitor").getByRole("radio", { name: /Amarelo/ }),
-  ).toHaveAttribute("aria-checked", "false");
+  await expect(page.getByRole("radio", { name: /Amarelo/ })).toHaveAttribute(
+    "aria-checked",
+    "false",
+  );
   await page.screenshot({ path: `${shots}/account.png`, fullPage: true });
   await page.close();
   assert.deepEqual(errors, []);

@@ -1,3 +1,4 @@
+import { clock } from "../../../shared/models/settings";
 import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { EmptyState, Skeleton } from "../components/ui";
@@ -26,12 +27,7 @@ const when = (r: Recording) => {
     day: "numeric",
     month: "short",
   });
-  const time = (t: number) =>
-    new Date(t).toLocaleTimeString("pt-PT", {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  return `${day} · ${time(r.start)} → ${time(r.end)}`;
+  return `${day} · ${clock(r.start)} → ${clock(r.end)}`;
 };
 
 export default function Recordings() {

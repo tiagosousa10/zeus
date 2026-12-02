@@ -487,17 +487,3 @@
 .account-fidelity .z-field > .z-label {
   margin-bottom: 0;
 }
-
-.account-fidelity .preview .subtitle-preview {
-  font-family: var(--subtitle-font);
-  font-weight: var(--subtitle-weight);
-  font-style: var(--subtitle-italic);
-  font-size: calc(23px * var(--subtitle-scale, 1));
-  color: var(--subtitle-color);
-  background: var(--subtitle-bg);
-  text-shadow: var(--subtitle-shadow);
-  margin-bottom: var(--subtitle-elevation);
-}
-.account-fidelity .zp-presets {
-  max-width: 520px;
-}

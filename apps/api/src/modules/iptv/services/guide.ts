@@ -72,7 +72,7 @@ export const nowGuide = async (
   const catalog = await getCatalog(userId, found.list);
   if (!categoryAvailable(catalog, found.prefs, query.category))
     return unavailable({ error: NOT_AVAILABLE });
-  const index = await getGuide(userId, found.list);
+  const index = await getGuide(userId, found.list, found.guideHours);
   const now = Date.now();
   const entries = channels(catalog, found.prefs, query.category)
     .map((channel) => [channel.id, nowNext(index, channel.epgId, now)] as const)
@@ -100,7 +100,7 @@ export const gridGuide = async (
   }
   const page = all.slice(q.page * q.size, q.page * q.size + q.size);
   const index = !noGuide(found.list)
-    ? await getGuide(userId, found.list)
+    ? await getGuide(userId, found.list, found.guideHours)
     : new Map();
   // Availability is independent of the selected window, and bounded to useful civil dates.
   const availability = {
@@ -151,7 +151,7 @@ export const channelGuide = async (
     (ch) => ch.id === channelId,
   );
   if (!channel) return unavailable({ error: NOT_AVAILABLE });
-  const index = await getGuide(userId, found.list);
+  const index = await getGuide(userId, found.list, found.guideHours);
   const { from, to } = query;
   if (channel.epgId && index.has(channel.epgId.toLowerCase()))
     return programmesBetween(index, channel.epgId, from, to);
@@ -166,7 +166,7 @@ export const guideCoverage = async (memberId: string, listId: string) => {
   const catalog = await getCatalog(memberId, found.list);
   const all = channels(catalog, found.prefs);
   if (noGuide(found.list)) return { channels: all.length, withGuide: 0 };
-  const index = await getGuide(memberId, found.list);
+  const index = await getGuide(memberId, found.list, found.guideHours);
   return {
     channels: all.length,
     withGuide: all.filter(
