@@ -589,6 +589,9 @@ try {
       .click();
   }
   await page.keyboard.press("Escape");
+  // The folder shows the restored titles; Discover shows the highlight and progress.
+  await page.locator(".tv-poster").filter({ hasText: "Filme 0" }).waitFor();
+  await page.evaluate(() => window.__tvFixture.navigate({ section: "movie" }));
   await page.locator(".tv-bento h1").filter({ hasText: "Filme 0" }).waitFor();
   await page
     .getByRole("progressbar", { name: "Progresso de Filme 0", exact: true })

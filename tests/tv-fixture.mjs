@@ -292,6 +292,111 @@ export async function tvFixture(page, { media, largeSearch = false } = {}) {
       }
       if (delay && p.includes("/fixture/"))
         await new Promise((r) => setTimeout(r, delay));
+    } else if (/\/(movie|series)\/discover$/.test(p)) {
+      const s = p.split("/")[5];
+      const visible = items[s].map((x) =>
+        Number(x.id) % 4 === 0 ? { ...x, language: "PT" } : x,
+      );
+      json = {
+        tmdb: true,
+        hero: visible.slice(0, 3).map((x, i) => ({
+          item: x,
+          backdrop: poster,
+          overview: `Destaque ${i + 1} desta semana.`,
+          genres: ["Drama"],
+          rating: 7.8,
+        })),
+        trending: visible.slice(2, 9),
+        recent: visible.slice(0, 20),
+        genres: [{ name: "Drama", items: visible.slice(1, 8) }],
+      };
+    } else if (p.endsWith("/history")) {
+      const progress = member.getState().tv?.fixture?.progress ?? {};
+      json = Object.entries(progress)
+        .filter(([key]) => /^(movie|series):/.test(key))
+        .map(([key, value]) => {
+          const [section, id, episodeId] = key.split(":");
+          return {
+            section,
+            id,
+            name: item(section, id).name,
+            poster,
+            ...(episodeId ? { episodeId } : {}),
+            ...value,
+          };
+        })
+        .sort((a, b) => b.updatedAt - a.updatedAt);
+    } else if (p.endsWith("/versions")) {
+      const [s, id] = p.split("/").slice(5, 7);
+      json = [
+        {
+          id,
+          name: item(s, id).name,
+          category: "Portugal",
+          language: "PT",
+          year: 2024,
+          poster,
+        },
+        {
+          id: "7",
+          name: `EN | ${item(s, "7").name}`,
+          category: "Inglês",
+          language: "EN",
+          year: 2024,
+        },
+      ];
+    } else if (p.endsWith("/extra")) {
+      const [s, id] = p.split("/").slice(5, 7);
+      const chosen = member.getState().tv?.fixture?.tmdbMatch?.[`${s}:${id}`];
+      json =
+        chosen === 0
+          ? { extra: null, match: "off" }
+          : {
+              match: chosen ? "manual" : "auto",
+              extra: {
+                tmdbId: chosen || 603,
+                title: chosen ? "Clube de Combate" : "Filme TMDB",
+                overview: "Sinopse vinda do TMDB.",
+                rating: 7.8,
+                votes: 2340,
+                certification: "M/14",
+                runtime: 118,
+                genres: ["Drama", "Mistério"],
+                cast: [{ name: "Ana Moreira", role: "Marta", photo: poster }],
+                crew: [{ name: "Marta Reis", role: "Realização" }],
+                trailer: "abcdefgh",
+                related: items[s].slice(3, 8),
+                episodes:
+                  s === "series"
+                    ? [
+                        {
+                          season: 1,
+                          number: 1,
+                          title: "A partida",
+                          still: poster,
+                        },
+                      ]
+                    : [],
+                ...(s === "series"
+                  ? {
+                      nextEpisode: {
+                        season: 2,
+                        number: 4,
+                        airDate: "2026-12-11",
+                      },
+                    }
+                  : {}),
+              },
+            };
+    } else if (p.endsWith("/tmdb-search")) {
+      json = [
+        {
+          id: 550,
+          title: "Clube de Combate",
+          year: 1999,
+          overview: "Um empregado de escritório insone.",
+        },
+      ];
     } else if (/\/series\/[^/]+$/.test(p))
       json = {
         ...item("series", p.split("/").at(-1)),
