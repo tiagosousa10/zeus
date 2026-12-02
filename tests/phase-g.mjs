@@ -101,6 +101,13 @@ try {
   // Settings: appearance applies at once and is saved for the member.
   await page.goto(`${BASE}/definicoes`);
   await expect(page.getByRole("heading", { name: "Aparência" })).toBeVisible();
+  // The title sits below the fixed app header, not under it.
+  const below = async () => {
+    const header = await page.locator("header").first().boundingBox();
+    const title = await page.getByRole("heading", { level: 1 }).boundingBox();
+    return title.y >= header.y + header.height;
+  };
+  assert.ok(await below(), "settings title below the header");
   await page.getByRole("button", { name: "Interface maior" }).click();
   await expect.poll(() => prefs().uiScale).toBe(1.05);
   await expect
@@ -251,6 +258,7 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${BASE}/definicoes#legendas`);
   await expect(page.getByRole("heading", { name: "Legendas" })).toBeVisible();
+  assert.ok(await below(), "settings title below the header on phones");
   assert.ok(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
