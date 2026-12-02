@@ -1,4 +1,5 @@
 import type {
+  HistoryEntry,
   Section,
   TVCatalog,
   TVChannel,
@@ -13,7 +14,9 @@ import {
   orderCategories,
   type LiveSort,
   type TVListPrefs,
+  type VodSort,
 } from "./prefs.js";
+import { languageOf } from "./titles.js";
 
 /** Live folders that gather channels across categories. */
 export const FAVORITES_FOLDER = "__fav";
@@ -99,10 +102,30 @@ export function hiddenItemsView(
   });
 }
 
-function sortItems(items: Item[], sort: LiveSort, p: TVListPrefs): Item[] {
+/** Last time each movie or series was played, from the saved progress. */
+export function lastPlayed(
+  p: TVListPrefs,
+  section: "movie" | "series",
+): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const [key, value] of Object.entries(p.progress)) {
+    const [type, id] = key.split(":");
+    if (type === section && id && value.updatedAt > (out.get(id) ?? -1))
+      out.set(id, value.updatedAt);
+  }
+  return out;
+}
+
+function sortItems(
+  items: Item[],
+  sort: LiveSort | VodSort,
+  p: TVListPrefs,
+  section: Section,
+): Item[] {
   if (sort === "default") return items;
-  const watched = p.watched;
   const sorted = [...items];
+  const value = (i: Item, key: "added" | "rating" | "year") =>
+    (key in i ? (i as TVMovie)[key] : undefined) ?? -Infinity;
   if (sort === "name")
     sorted.sort((a, b) => a.name.localeCompare(b.name, "pt-PT"));
   else if (sort === "number")
@@ -111,15 +134,28 @@ function sortItems(items: Item[], sort: LiveSort, p: TVListPrefs): Item[] {
         (("number" in a && a.number) || Infinity) -
         (("number" in b && b.number) || Infinity),
     );
-  else if (sort === "recent")
+  else if (sort === "added" || sort === "rating" || sort === "year")
+    sorted.sort((a, b) => value(b, sort) - value(a, sort));
+  else if (sort === "recent" && section !== "live") {
+    const played = lastPlayed(p, section);
+    sorted.sort((a, b) => (played.get(b.id) ?? -1) - (played.get(a.id) ?? -1));
+  } else if (sort === "recent")
     sorted.sort(
-      (a, b) => (watched[b.id]?.at ?? -1) - (watched[a.id]?.at ?? -1),
+      (a, b) => (p.watched[b.id]?.at ?? -1) - (p.watched[a.id]?.at ?? -1),
     );
   else
     sorted.sort(
-      (a, b) => (watched[b.id]?.count ?? 0) - (watched[a.id]?.count ?? 0),
+      (a, b) => (p.watched[b.id]?.count ?? 0) - (p.watched[a.id]?.count ?? 0),
     );
   return sorted;
+}
+
+/** A listed title with the language tag its name or folder carries. */
+export function listedItem(item: Item, categories: Map<string, string>) {
+  const out = publicItem(item);
+  if ("tags" in item) return out;
+  const language = languageOf(item as TVMovie, categories);
+  return language ? { ...out, language } : out;
 }
 
 export function sectionsView(c: TVCatalog, p: TVListPrefs) {
@@ -159,7 +195,8 @@ export function categoryPage(
     tag?: string;
     favorites?: boolean;
     anchor?: string;
-    sort?: LiveSort;
+    sort?: LiveSort | VodSort;
+    unwatched?: boolean;
   } = {},
 ) {
   const virtual =
@@ -178,9 +215,11 @@ export function categoryPage(
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "")
       .toLocaleLowerCase("pt-PT");
+  const played = section === "live" ? undefined : lastPlayed(p, section);
   const matching = visibleItems(c, p, section).filter(
     (i) =>
       inFolder(i) &&
+      (!filters.unwatched || !played?.has(i.id)) &&
       (!filters.favorites || p.favorites[section].includes(i.id)) &&
       (!filters.q || normalize(i.name).includes(normalize(filters.q))) &&
       (!filters.tag || ("tags" in i && i.tags.includes(filters.tag as never))),
@@ -189,13 +228,17 @@ export function categoryPage(
     matching,
     filters.sort ?? (categoryId === RECENT_FOLDER ? "recent" : "default"),
     p,
+    section,
   );
+  const names = new Map(c[section].categories.map((x) => [x.id, x.name]));
   const anchor = filters.anchor
     ? all.findIndex((item) => item.id === filters.anchor)
     : -1;
   if (anchor >= 0) page = Math.floor(anchor / size);
   return {
-    items: all.slice(page * size, page * size + size).map(publicItem),
+    items: all
+      .slice(page * size, page * size + size)
+      .map((i) => listedItem(i, names)),
     tags: [
       ...new Set(
         visibleItems(c, p, section)
@@ -231,4 +274,54 @@ export function visibleItem(
   id: string,
 ): Item | undefined {
   return visibleItems(c, p, section).find((i) => i.id === id);
+}
+
+/** Movies and series the member played, newest first, one entry per title. */
+export function historyView(
+  c: TVCatalog,
+  p: TVListPrefs,
+  limit = 200,
+): HistoryEntry[] {
+  const latest = new Map<string, HistoryEntry>();
+  for (const [key, value] of Object.entries(p.progress)) {
+    const [section, id, episodeId] = key.split(":");
+    if (section !== "movie" && section !== "series") continue;
+    const at = `${section}:${id}`;
+    if ((latest.get(at)?.updatedAt ?? -1) >= value.updatedAt) continue;
+    latest.set(at, {
+      section,
+      id,
+      name: "",
+      ...(episodeId ? { episodeId } : {}),
+      ...value,
+    });
+  }
+  const visible = {
+    movie: new Map(visibleItems(c, p, "movie").map((i) => [i.id, i])),
+    series: new Map(visibleItems(c, p, "series").map((i) => [i.id, i])),
+  };
+  return [...latest.values()]
+    .flatMap((entry) => {
+      const item = visible[entry.section].get(entry.id) as
+        TVMovie | TVSeries | undefined;
+      return item
+        ? [
+            {
+              ...entry,
+              name: item.name,
+              ...(item.poster ? { poster: item.poster } : {}),
+            },
+          ]
+        : [];
+    })
+    .sort((a, b) => b.updatedAt - a.updatedAt)
+    .slice(0, limit);
+}
+
+export function visibleTitles(
+  c: TVCatalog,
+  p: TVListPrefs,
+  section: "movie" | "series",
+): (TVMovie | TVSeries)[] {
+  return visibleItems(c, p, section) as (TVMovie | TVSeries)[];
 }
