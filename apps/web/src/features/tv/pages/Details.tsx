@@ -8,6 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTV } from "../hooks/state";
 import { tvAPI } from "../services/data";
 import { EmptyState, Modal, Poster, Skeleton } from "../components/ui";
+import { downloadState, useDownloads } from "../hooks/useDownloads";
 import {
   isGenericEpisodeTitle,
   isWatched,
@@ -87,6 +88,7 @@ function Detail({ section }: { section: VodSection }) {
     staleTime: 10 * 60_000,
     retry: false,
   });
+  const downloads = useDownloads();
   const d = q.data;
   const back = () => tv.navigate({ section, categoryId: tv.categoryId });
   if (q.isPending) return <Skeleton />;
@@ -228,6 +230,32 @@ function Detail({ section }: { section: VodSection }) {
       {versions.length > 1 && (
         <button onClick={() => setDialog("versions")}>
           🌐 {versions.length} versões
+        </button>
+      )}
+      {downloads.enabled && movie && (
+        <DownloadButton
+          label="⬇ Descarregar"
+          state={downloadState(downloads.find(tv.listId, "movie", id))}
+          onDownload={() =>
+            void downloads.add({ listId: tv.listId, section: "movie", id })
+          }
+          onOpen={() => tv.navigate({ section, downloads: true })}
+        />
+      )}
+      {downloads.enabled && series && active && (
+        <button
+          onClick={() => {
+            for (const e of episodes)
+              if (!downloads.find(tv.listId, "series", id, e.id))
+                void downloads.add({
+                  listId: tv.listId,
+                  section: "series",
+                  id,
+                  episodeId: e.id,
+                });
+          }}
+        >
+          ⬇ Descarregar {active.name || `temporada ${active.number}`}
         </button>
       )}
     </>
@@ -373,47 +401,75 @@ function Detail({ section }: { section: VodSection }) {
                       thumb = e.thumb || info?.still,
                       plot = e.plot || info?.overview,
                       isNext = next?.episode.id === e.id;
+                    const saved = downloads.enabled
+                      ? downloads.find(tv.listId, "series", id, e.id)
+                      : undefined;
                     return (
-                      <button
-                        className={`tv-episode ${watched ? "is-watched" : ""} ${isNext ? "is-next" : ""}`}
-                        key={e.id}
-                        onClick={() => play(e, watched ? 0 : undefined)}
-                      >
-                        <div>
-                          {thumb ? (
-                            <img src={thumb} alt="" loading="lazy" />
-                          ) : (
-                            <span className="tv-episode-number">
-                              {String(e.number).padStart(2, "0")}
-                            </span>
-                          )}
-                          {ratio > 0 && (
-                            <progress
-                              aria-label={`Progresso de ${episodeTitle(e)}`}
-                              value={ratio}
-                              max={1}
-                            />
-                          )}
-                        </div>
-                        <strong>
-                          {e.number} · {episodeTitle(e)}
-                          {watched ? " ✓" : ""}
-                        </strong>
-                        <small>
-                          {[
-                            e.durationMin ? `${e.durationMin} min` : undefined,
-                            watched
-                              ? "Visto"
-                              : ratio > 0 && p
-                                ? `${Math.floor(p.position / 60)} min vistos`
+                      <div className="tv-episode-wrap" key={e.id}>
+                        <button
+                          className={`tv-episode ${watched ? "is-watched" : ""} ${isNext ? "is-next" : ""}`}
+                          onClick={() => play(e, watched ? 0 : undefined)}
+                        >
+                          <div>
+                            {thumb ? (
+                              <img src={thumb} alt="" loading="lazy" />
+                            ) : (
+                              <span className="tv-episode-number">
+                                {String(e.number).padStart(2, "0")}
+                              </span>
+                            )}
+                            {ratio > 0 && (
+                              <progress
+                                aria-label={`Progresso de ${episodeTitle(e)}`}
+                                value={ratio}
+                                max={1}
+                              />
+                            )}
+                          </div>
+                          <strong>
+                            {e.number} · {episodeTitle(e)}
+                            {watched ? " ✓" : ""}
+                          </strong>
+                          <small>
+                            {[
+                              e.durationMin
+                                ? `${e.durationMin} min`
                                 : undefined,
-                            isNext ? "A seguir" : undefined,
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </small>
-                        {plot && <p>{plot}</p>}
-                      </button>
+                              watched
+                                ? "Visto"
+                                : ratio > 0 && p
+                                  ? `${Math.floor(p.position / 60)} min vistos`
+                                  : undefined,
+                              isNext ? "A seguir" : undefined,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </small>
+                          {plot && <p>{plot}</p>}
+                        </button>
+                        {downloads.enabled && (
+                          <button
+                            className="tv-episode-download"
+                            aria-label={
+                              saved
+                                ? `${episodeTitle(e)}: ${downloadState(saved)}`
+                                : `Descarregar ${episodeTitle(e)}`
+                            }
+                            onClick={() =>
+                              saved
+                                ? tv.navigate({ section, downloads: true })
+                                : void downloads.add({
+                                    listId: tv.listId,
+                                    section: "series",
+                                    id,
+                                    episodeId: e.id,
+                                  })
+                            }
+                          >
+                            {saved ? downloadState(saved) : "⬇"}
+                          </button>
+                        )}
+                      </div>
                     );
                   })}
                 </div>
@@ -528,6 +584,26 @@ function Detail({ section }: { section: VodSection }) {
         />
       )}
     </section>
+  );
+}
+
+function DownloadButton({
+  label,
+  state,
+  onDownload,
+  onOpen,
+}: {
+  label: string;
+  state: string;
+  onDownload: () => void;
+  onOpen: () => void;
+}) {
+  return state ? (
+    <button onClick={onOpen} aria-label={`Download: ${state}`}>
+      ⬇ {state}
+    </button>
+  ) : (
+    <button onClick={onDownload}>{label}</button>
   );
 }
 

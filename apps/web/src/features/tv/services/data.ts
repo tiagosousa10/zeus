@@ -8,6 +8,9 @@ import type {
   TMDBCandidate,
   TitleVersion,
   HistoryEntry,
+  Source,
+  Download,
+  Downloads,
 } from "../models/types";
 import type { PlaybackSession } from "../models/playback-helpers";
 import type { GuideGrid } from "../models/guide-helpers";
@@ -214,6 +217,43 @@ export const tvAPI = {
       `${listPath(id)}/${section}/tmdb-search?${new URLSearchParams({ q })}`,
       { signal },
     ),
+  sources: (
+    id: string,
+    section: Section,
+    itemId: string,
+    episodeId?: string,
+    signal?: AbortSignal,
+  ) =>
+    api<Source[]>(
+      `${listPath(id)}/${section}/${encodeURIComponent(itemId)}/sources${episodeId ? `?episode=${encodeURIComponent(episodeId)}` : ""}`,
+      { signal },
+    ),
+  downloads: (signal?: AbortSignal) => api<Downloads>("/downloads", { signal }),
+  download: (input: {
+    listId: string;
+    section: "movie" | "series";
+    id: string;
+    episodeId?: string;
+  }) =>
+    api<Download>("/downloads", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+  pauseDownload: (id: string) =>
+    api<Download>(`/downloads/${encodeURIComponent(id)}/pause`, {
+      method: "POST",
+    }),
+  resumeDownload: (id: string) =>
+    api<Download>(`/downloads/${encodeURIComponent(id)}/resume`, {
+      method: "POST",
+    }),
+  pauseAllDownloads: () =>
+    api<Downloads>("/downloads/pause-all", { method: "POST" }),
+  removeDownload: (id: string) =>
+    api(`/downloads/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  downloadFile: (id: string) => `/api/downloads/${encodeURIComponent(id)}/file`,
+  downloadPoster: (id: string) =>
+    `/api/downloads/${encodeURIComponent(id)}/poster`,
   multi: (id: string, signal?: AbortSignal) =>
     api<{ screens: number }>(listPath(id) + "/multi", { signal }),
   history: (id: string, signal?: AbortSignal) =>

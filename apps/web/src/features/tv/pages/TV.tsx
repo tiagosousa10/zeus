@@ -11,6 +11,8 @@ import Folders from "./Folders";
 import Lists from "./Lists";
 import Recordings from "./Recordings";
 import Multi from "./Multi";
+import Downloads from "./Downloads";
+import { useDownloads } from "../hooks/useDownloads";
 import { EmptyState, Skeleton } from "../components/ui";
 import { sectionNames } from "../models/helpers";
 import "../styles/tv.css";
@@ -22,6 +24,7 @@ export interface TVModules {
 }
 export function TVApp({ modules = {} }: { modules?: TVModules }) {
   const tv = useTV();
+  const downloads = useDownloads();
   const sections = (["live", "series", "movie"] as const).filter(
     (s) => tv.summary?.sections[s] && (s === "live" || modules.catalog),
   );
@@ -39,12 +42,24 @@ export function TVApp({ modules = {} }: { modules?: TVModules }) {
             {sections.map((s) => (
               <button
                 key={s}
-                aria-current={tv.section === s ? "page" : undefined}
+                aria-current={
+                  tv.section === s && !tv.view.downloads ? "page" : undefined
+                }
                 onClick={() => tv.setSection(s)}
               >
                 {sectionNames[s]}
               </button>
             ))}
+            {downloads.enabled && modules.catalog && (
+              <button
+                aria-current={tv.view.downloads ? "page" : undefined}
+                onClick={() =>
+                  tv.navigate({ section: tv.section, downloads: true })
+                }
+              >
+                ⬇ Downloads
+              </button>
+            )}
           </nav>
         }
       />
@@ -109,6 +124,8 @@ export function TVApp({ modules = {} }: { modules?: TVModules }) {
           </EmptyState>
         ) : tv.view.detailId && modules.detail ? (
           modules.detail
+        ) : tv.view.downloads && modules.catalog ? (
+          <Downloads />
         ) : tv.view.recordings && modules.guide ? (
           <Recordings />
         ) : tv.view.guide && modules.guide ? (

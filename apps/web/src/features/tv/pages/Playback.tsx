@@ -6,18 +6,23 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useMemo,
 } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createPortal } from "react-dom";
 import type Hls from "hls.js";
 import { useTV } from "../hooks/state";
 import { Modal, hasOpenModal, lockDocumentScroll } from "../components/ui";
 import { tvAPI } from "../services/data";
-import type { TVChannel } from "../models/types";
+import type { Source, TVChannel } from "../models/types";
+import { PlayerSources } from "../components/PlayerSources";
+import { DOWNLOADS_KEY } from "../hooks/useDownloads";
+import type { Downloads } from "../models/types";
 import {
   playbackDuration,
   playbackPosition,
   progressKey,
+  searchableTitle,
   serializeStart,
   type PlaybackSession,
 } from "../models/playback-helpers";
@@ -80,11 +85,15 @@ export default function Playback() {
   return (
     <PlaybackView
       // Live and each catch-up of the same channel are distinct sessions.
-      key={`${tv.listId}:${progressKey(target)}:${target.section === "live" ? (target.catchup?.start ?? "live") : ""}`}
+      key={`${tv.listId}:${progressKey(target)}:${target.section === "live" ? (target.catchup?.start ?? "live") : ""}:${target.source ? `${target.source.listId}/${target.source.id}` : ""}`}
       opener={opener}
     />
   );
 }
+/** Automatic switches to another list before giving up on a title. */
+const MAX_SWITCHES = 4;
+const NOTE_MS = 6000;
+
 function PlaybackView({
   opener,
 }: {
@@ -100,6 +109,62 @@ function PlaybackView({
   const settings = playerSettings(member.preferences);
   // Playback is keyed by list and content; a preference save must not reopen its lease.
   const [target] = useState(() => tv.target!);
+  const client = useQueryClient();
+  const sourcesKey = [
+    "tv",
+    listId,
+    "sources",
+    target.section,
+    target.id,
+    target.episodeId,
+  ];
+  const where = (t: { source?: Source }) =>
+    t.source ? `${t.source.listId}:${t.source.id}` : `${listId}:${target.id}`;
+  /** Plays the same content from another list, keeping the position. */
+  const switchTo = (source: Source | undefined, at: number, auto = false) => {
+    const tried = [
+      ...new Set([...(target.failover?.tried ?? []), where(target)]),
+    ];
+    const next = {
+      ...target,
+      source: source && source.listId !== listId ? source : undefined,
+      failover: auto
+        ? { tried, count: (target.failover?.count ?? 0) + 1 }
+        : undefined,
+      ...(target.section !== "live" && at > 0 ? { start: Math.floor(at) } : {}),
+    };
+    if (target.inline) tv.preview(next);
+    else tv.play(next);
+  };
+  const tryFailover = useEffectEvent(async (at: number) => {
+    const count = target.failover?.count ?? 0;
+    const catchupTarget = target.section === "live" && target.catchup;
+    if (
+      member.preferences.sourceFailover === false ||
+      count >= MAX_SWITCHES ||
+      catchupTarget
+    )
+      return false;
+    const sources = await client
+      .fetchQuery({
+        queryKey: sourcesKey,
+        queryFn: ({ signal }) =>
+          tvAPI.sources(
+            listId,
+            target.section,
+            target.id,
+            target.episodeId,
+            signal,
+          ),
+        staleTime: 5 * 60_000,
+      })
+      .catch(() => [] as Source[]);
+    const tried = new Set([...(target.failover?.tried ?? []), where(target)]);
+    const next = sources.find((s) => !tried.has(`${s.listId}:${s.id}`));
+    if (!next) return false;
+    switchTo(next, at, true);
+    return true;
+  });
   const resumePosition = useEffectEvent(
     () => target.start ?? tv.prefs.progress[progressKey(target)]?.position ?? 0,
   );
@@ -109,6 +174,12 @@ function PlaybackView({
     [loading, setLoading] = useState(true),
     [retrying, setRetrying] = useState(0),
     [channelsOpen, setChannelsOpen] = useState(false),
+    [sourcesOpen, setSourcesOpen] = useState(false),
+    [switchNote, setSwitchNote] = useState(() =>
+      target.failover?.count && target.source
+        ? `Falhou na lista anterior · a tentar na lista ${target.source.listName} (${target.failover.count} de ${MAX_SWITCHES})`
+        : "",
+    ),
     [guideOpen, setGuideOpen] = useState(false),
     [needsStart, setNeedsStart] = useState(false),
     [position, setPosition] = useState(0),
@@ -138,6 +209,11 @@ function PlaybackView({
     () => new PlaybackRecovery(() => setAttempt((x) => x + 1)),
   );
   useEffect(() => () => recovery.dispose(), [recovery]);
+  useEffect(() => {
+    if (!switchNote) return;
+    const timer = setTimeout(() => setSwitchNote(""), NOTE_MS);
+    return () => clearTimeout(timer);
+  }, [switchNote]);
   // A channel either plays live or, with catch-up, a past programme from its archive.
   const isChannel = target.section === "live";
   const catchup = target.section === "live" ? target.catchup : undefined;
@@ -205,6 +281,27 @@ function PlaybackView({
       setDuration(min * 60);
     }
   }, [metadata.data, target.episodeId]);
+  const online = useMemo(() => {
+    const d = metadata.data;
+    if (!d) return undefined;
+    const { title, year } = searchableTitle(d.name);
+    const ep =
+      "seasons" in d
+        ? d.seasons
+            .flatMap((s) => s.episodes)
+            .find((e) => e.id === target.episodeId)
+        : undefined;
+    return {
+      contentKey: `${listId}:${progressKey(target)}`,
+      query: title,
+      year: d.year ?? year,
+      ...("tmdbId" in d && d.tmdbId && /^\d+$/.test(d.tmdbId)
+        ? { tmdbId: d.tmdbId }
+        : {}),
+      ...(ep ? { season: ep.season, episode: ep.number } : {}),
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [metadata.data, listId, target.id, target.episodeId]);
   saveRef.current = (element = video.current) => {
     const v = element;
     if (!v || (!isChannel && v.readyState === 0)) return;
@@ -250,6 +347,8 @@ function PlaybackView({
     const fail = () => {
       if (disposed || failed) return;
       failed = true;
+      // Read before the element is reset, which sends it back to 0.
+      const at = playbackPosition(v.currentTime, base.current);
       const useCompatibility =
         isChannel && !compatibility && session.current?.compatibilityAvailable;
       startController.abort();
@@ -272,19 +371,20 @@ function PlaybackView({
         setCompatibility(true);
       } else if (isChannel && recovery.fail()) {
         // A catch-up retry resumes where the video was, not at the last seek.
-        if (catchup)
-          catchupResume.current = Math.floor(
-            playbackPosition(v.currentTime, base.current),
-          );
+        if (catchup) catchupResume.current = Math.floor(at);
         setRetrying(recovery.count);
         setError("");
       } else {
         setRetrying(0);
-        setError(
-          isLive
-            ? "O canal não respondeu após cinco novas tentativas. Escolhe outro canal ou tenta novamente."
-            : "Não foi possível reproduzir. Tenta de novo.",
-        );
+        // Before giving up, the same content may play from another list.
+        void tryFailover(at).then((switched) => {
+          if (!switched && !disposed)
+            setError(
+              isLive
+                ? "O canal não respondeu após cinco novas tentativas. Escolhe outro canal ou tenta novamente."
+                : "Não foi possível reproduzir. Tenta de novo.",
+            );
+        });
       }
     };
     failure.current = fail;
@@ -332,9 +432,48 @@ function PlaybackView({
               },
             }
           : target;
-      const s = await tvAPI.start(listId, request, startController.signal, {
-        compatibility,
-      });
+      // A film or episode kept on this Mac plays from the disk.
+      const saved =
+        target.section !== "live" && !target.source
+          ? client
+              .getQueryData<Downloads>(DOWNLOADS_KEY)
+              ?.items.find(
+                (d) =>
+                  d.status === "done" &&
+                  d.listId === listId &&
+                  d.section === target.section &&
+                  d.itemId === target.id &&
+                  d.episodeId === target.episodeId,
+              )
+          : undefined;
+      if (saved) {
+        const start = resumePosition();
+        base.current = 0;
+        v.src = tvAPI.downloadFile(saved.id);
+        if (start)
+          v.addEventListener(
+            "loadedmetadata",
+            () => {
+              if (!disposed) v.currentTime = start;
+            },
+            { once: true },
+          );
+        void v.play().catch(() => {});
+        return;
+      }
+      const source = target.source;
+      const s = await tvAPI.start(
+        source?.listId ?? listId,
+        source
+          ? ({
+              ...request,
+              id: source.id,
+              ...(source.episodeId ? { episodeId: source.episodeId } : {}),
+            } as typeof request)
+          : request,
+        startController.signal,
+        { compatibility },
+      );
       if (disposed || failed) {
         await stopToken(s);
         return;
@@ -442,6 +581,7 @@ function PlaybackView({
     catchupOffset,
     recovery,
     target,
+    client,
   ]);
 
   const playChannel = (channel: TVChannel) =>
@@ -675,6 +815,7 @@ function PlaybackView({
         <PlayerChrome
           player={player}
           tracks={tracks}
+          online={online}
           host={root}
           video={video}
           tv
@@ -727,88 +868,101 @@ function PlaybackView({
               : undefined
           }
           actions={
-            catchup ? (
-              <button
-                className="zp-pill"
-                onClick={() =>
-                  tv.play({
-                    section: "live",
-                    id: target.id,
-                    title: target.title,
-                    categoryId: target.categoryId,
-                  })
-                }
-              >
-                ● Voltar ao direto
-              </button>
-            ) : (
-              isLive && (
-                <>
-                  <button
-                    className={`zp-ib zp-ib--rec ${liveRecording ? "is-on" : ""}`}
-                    aria-label={liveRecording ? "Parar gravação" : "Gravar"}
-                    aria-pressed={!!liveRecording}
-                    title={liveRecording ? "Parar gravação" : "Gravar"}
-                    onClick={toggleRecording}
-                  >
-                    <Icon name="record" />
-                  </button>
-                  {channel?.archiveDays && programme && (
+            <>
+              {!catchup && (
+                <button
+                  className={`zp-ib ${sourcesOpen ? "is-on" : ""}`}
+                  aria-label="Fontes"
+                  title="Fontes"
+                  aria-expanded={sourcesOpen}
+                  onClick={() => setSourcesOpen((open) => !open)}
+                >
+                  <Icon name="sources" />
+                </button>
+              )}
+              {catchup ? (
+                <button
+                  className="zp-pill"
+                  onClick={() =>
+                    tv.play({
+                      section: "live",
+                      id: target.id,
+                      title: target.title,
+                      categoryId: target.categoryId,
+                    })
+                  }
+                >
+                  ● Voltar ao direto
+                </button>
+              ) : (
+                isLive && (
+                  <>
+                    <button
+                      className={`zp-ib zp-ib--rec ${liveRecording ? "is-on" : ""}`}
+                      aria-label={liveRecording ? "Parar gravação" : "Gravar"}
+                      aria-pressed={!!liveRecording}
+                      title={liveRecording ? "Parar gravação" : "Gravar"}
+                      onClick={toggleRecording}
+                    >
+                      <Icon name="record" />
+                    </button>
+                    {channel?.archiveDays && programme && (
+                      <button
+                        className="zp-ib"
+                        aria-label="Ver desde o início"
+                        title="Ver desde o início"
+                        onClick={() =>
+                          tv.play(
+                            catchupTarget(
+                              { ...channel, archiveDays: channel.archiveDays! },
+                              programme,
+                            ),
+                          )
+                        }
+                      >
+                        <Icon name="restart" />
+                      </button>
+                    )}
+                    {channel?.archiveDays && (
+                      <button
+                        className="zp-ib"
+                        aria-label="Ver de novo"
+                        title="Ver de novo"
+                        onClick={() => setCatchupOpen(true)}
+                      >
+                        <Icon name="rewind" />
+                      </button>
+                    )}
                     <button
                       className="zp-ib"
-                      aria-label="Ver desde o início"
-                      title="Ver desde o início"
-                      onClick={() =>
-                        tv.play(
-                          catchupTarget(
-                            { ...channel, archiveDays: channel.archiveDays! },
-                            programme,
-                          ),
-                        )
-                      }
+                      aria-label="Guia do canal"
+                      title="Guia do canal"
+                      onClick={() => setGuideOpen(true)}
                     >
-                      <Icon name="restart" />
+                      <Icon name="clock" />
                     </button>
-                  )}
-                  {channel?.archiveDays && (
                     <button
                       className="zp-ib"
-                      aria-label="Ver de novo"
-                      title="Ver de novo"
-                      onClick={() => setCatchupOpen(true)}
+                      aria-label="Abrir em multi-ecrã"
+                      title="Abrir em multi-ecrã"
+                      onClick={() => tv.openMulti(target.id)}
                     >
-                      <Icon name="rewind" />
+                      <Icon name="grid" />
                     </button>
-                  )}
-                  <button
-                    className="zp-ib"
-                    aria-label="Guia do canal"
-                    title="Guia do canal"
-                    onClick={() => setGuideOpen(true)}
-                  >
-                    <Icon name="clock" />
-                  </button>
-                  <button
-                    className="zp-ib"
-                    aria-label="Abrir em multi-ecrã"
-                    title="Abrir em multi-ecrã"
-                    onClick={() => tv.openMulti(target.id)}
-                  >
-                    <Icon name="grid" />
-                  </button>
-                  <button
-                    className={`zp-ib ${channelsOpen ? "is-on" : ""}`}
-                    aria-label="Canais"
-                    title="Canais (Enter)"
-                    aria-expanded={channelsOpen}
-                    aria-controls="tv-player-channels"
-                    onClick={() => setChannelsOpen((open) => !open)}
-                  >
-                    <Icon name="list" />
-                  </button>
-                </>
-              )
-            )
+                    <button
+                      className={`zp-ib ${channelsOpen ? "is-on" : ""}`}
+                      aria-label="Canais"
+                      title="Canais (Enter)"
+                      aria-expanded={channelsOpen}
+                      aria-controls="tv-player-channels"
+                      onClick={() => setChannelsOpen((open) => !open)}
+                    >
+                      <Icon name="list" />
+                    </button>
+                  </>
+                )
+              )}
+            </>
           }
           info={() => [
             [
@@ -870,6 +1024,30 @@ function PlaybackView({
               )}
               {isChannel && channelsOpen && (
                 <PlayerChannels onClose={() => setChannelsOpen(false)} />
+              )}
+              {sourcesOpen && (
+                <PlayerSources
+                  queryKey={sourcesKey}
+                  current={target.source}
+                  onClose={() => setSourcesOpen(false)}
+                  onChoose={(source) => {
+                    setSourcesOpen(false);
+                    switchTo(
+                      source,
+                      video.current
+                        ? playbackPosition(
+                            video.current.currentTime,
+                            base.current,
+                          )
+                        : 0,
+                    );
+                  }}
+                />
+              )}
+              {switchNote && (
+                <p className="tv-switch-note" role="status">
+                  ⟳ {switchNote}
+                </p>
               )}
             </>
           }
