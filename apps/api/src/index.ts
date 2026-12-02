@@ -4,6 +4,7 @@ import {
   startRecordings,
   stopRecordings,
 } from "./modules/recordings/service.js";
+import { startDownloads, stopDownloads } from "./modules/downloads/service.js";
 import { serve } from "@hono/node-server";
 import { app } from "./app.js";
 import { serveStatic } from "@hono/node-server/serve-static";
@@ -28,6 +29,9 @@ const server = serve(
 void startRecordings().catch((error) =>
   console.error("Gravações indisponíveis:", error),
 );
+void startDownloads().catch((error) =>
+  console.error("Downloads indisponíveis:", error),
+);
 
 let stopping = false;
 async function shutdown() {
@@ -35,6 +39,7 @@ async function shutdown() {
   stopping = true;
   clearSessions();
   stopRecordings();
+  stopDownloads();
   server.close();
   if ("closeAllConnections" in server) server.closeAllConnections();
   await closeDatabase();

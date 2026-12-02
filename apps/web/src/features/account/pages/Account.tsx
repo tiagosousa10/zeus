@@ -11,6 +11,12 @@ import {
   revokeOtherSessions,
 } from "../services/account";
 import { useSession, useMemberState } from "../../../shared/hooks/session";
+import {
+  subtitleStyle,
+  subtitleVariables,
+} from "../../../shared/player/subtitles";
+import { SubtitlePresets } from "../../../shared/player/PlayerChrome";
+import "../../../shared/player/player.css";
 import "../../../shared/styles/management.css";
 import "../styles/conta-fidelity.css";
 import "../../../shared/styles/management-hero.css";
@@ -24,6 +30,9 @@ export default function Account() {
     [password, setPassword] = useState(""),
     [repeat, setRepeat] = useState(""),
     [tmdb, setTmdb] = useState(""),
+    [osKey, setOsKey] = useState(""),
+    [osUser, setOsUser] = useState(""),
+    [osPassword, setOsPassword] = useState(""),
     [sessions, setSessions] = useState<Session[]>([]),
     [error, setError] = useState(""),
     [message, setMessage] = useState(""),
@@ -35,6 +44,14 @@ export default function Account() {
     () => setTmdb(state.preferences?.tmdbKey || ""),
     [loading, state.preferences?.tmdbKey],
   );
+  useEffect(() => {
+    setOsKey(state.preferences?.openSubtitles?.key || "");
+    setOsUser(state.preferences?.openSubtitles?.username || "");
+  }, [
+    loading,
+    state.preferences?.openSubtitles?.key,
+    state.preferences?.openSubtitles?.username,
+  ]);
   const loadSessions = () =>
     listSessions()
       .then(setSessions)
@@ -122,7 +139,7 @@ export default function Account() {
       painting?.destroy();
     };
   }, []);
-  const subtitleSize = state.preferences.subtitleSize || "medium";
+  const subStyle = subtitleStyle(state.preferences);
   const field = (label: string, input: React.ReactNode) => (
     <label className="z-field">
       <span className="z-label">{label}</span>
@@ -160,6 +177,7 @@ export default function Account() {
               ["perfil", "Perfil"],
               ["seguranca", "Segurança"],
               ["tmdb", "Chave TMDB"],
+              ["legendas", "Legendas online"],
               ["leitor", "Leitor"],
             ].map(([id, label]) => (
               <a
@@ -609,6 +627,91 @@ export default function Account() {
                 </div>
               </form>
             </section>
+            <section className="sec" id="legendas">
+              <h2 className="z-t2">Legendas online</h2>
+              <p className="z-callout">
+                O leitor procura legendas no OpenSubtitles com a tua chave da
+                API. Sem utilizador tens 5 downloads por dia; com uma conta
+                gratuita, 20.
+              </p>
+              <form
+                className="form"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (osKey && !/^[A-Za-z0-9]{16,64}$/.test(osKey)) {
+                    setError("A chave do OpenSubtitles não parece válida.");
+                    return;
+                  }
+                  void run(
+                    "opensubtitles",
+                    () =>
+                      save({
+                        preferences: {
+                          ...state.preferences,
+                          openSubtitles: osKey
+                            ? {
+                                key: osKey,
+                                ...(osUser ? { username: osUser } : {}),
+                                ...(osUser && osPassword
+                                  ? { password: osPassword }
+                                  : {}),
+                              }
+                            : undefined,
+                        },
+                      }).then(() => setOsPassword("")),
+                    "Dados do OpenSubtitles guardados de forma cifrada.",
+                  );
+                }}
+              >
+                {field(
+                  "Chave da API",
+                  <input
+                    className="z-input z-input--mono"
+                    type="password"
+                    autoComplete="off"
+                    spellCheck={false}
+                    value={osKey}
+                    onChange={(e) => setOsKey(e.target.value.trim())}
+                  />,
+                )}
+                {field(
+                  "Utilizador (opcional)",
+                  <input
+                    className="z-input"
+                    autoComplete="off"
+                    value={osUser}
+                    onChange={(e) => setOsUser(e.target.value.trim())}
+                  />,
+                )}
+                {field(
+                  "Palavra-passe",
+                  <input
+                    className="z-input"
+                    type="password"
+                    autoComplete="new-password"
+                    placeholder={
+                      state.preferences?.openSubtitles?.passwordSet
+                        ? "Guardada · escreve para mudar"
+                        : ""
+                    }
+                    value={osPassword}
+                    onChange={(e) => setOsPassword(e.target.value)}
+                  />,
+                )}
+                <p className="z-help">
+                  A palavra-passe fica no teu servidor e nunca é mostrada. Deixa
+                  a chave em branco para remover tudo.
+                </p>
+                <div className="actions">
+                  <button
+                    className="z-btn z-btn--primary z-btn--sm"
+                    disabled={!!busy || loading || !!stateError}
+                  >
+                    Guardar
+                  </button>
+                </div>
+              </form>
+            </section>
             <section className="sec" id="leitor">
               <h2 className="z-t2">Preferências do leitor</h2>
               <p className="z-callout">
@@ -713,106 +816,37 @@ export default function Account() {
                   Mostrar pré-visualizações ao passar o rato
                 </button>
               </div>
-              <h3 className="sub" style={{ marginTop: 0 }}>
-                Aparência das legendas
-              </h3>
-              <div className="segs">
-                <div>
-                  <span className="z-label" id="subtitle-size">
-                    Tamanho
-                  </span>
-                  <div
-                    className="z-seg"
-                    role="radiogroup"
-                    aria-labelledby="subtitle-size"
-                  >
-                    {[
-                      ["small", "Pequeno"],
-                      ["medium", "Médio"],
-                      ["large", "Grande"],
-                    ].map(([id, label]) => (
-                      <label key={id}>
-                        <input
-                          type="radio"
-                          name="subtitle-size"
-                          checked={subtitleSize === id}
-                          disabled={loading || !!busy || !!stateError}
-                          onChange={() => preferences({ subtitleSize: id })}
-                        />
-                        {label}
-                      </label>
-                    ))}
-                  </div>
-                </div>
-                {[
-                  {
-                    key: "subtitleColor",
-                    label: "Cor",
-                    fallback: "#ffffff",
-                    options: [
-                      ["#ffffff", "Branco"],
-                      ["#ffe45c", "Amarelo"],
-                    ],
-                  },
-                  {
-                    key: "subtitleBackground",
-                    label: "Fundo",
-                    fallback: "sombra",
-                    options: [
-                      ["nenhum", "Nenhum"],
-                      ["sombra", "Sombra"],
-                      ["caixa", "Caixa"],
-                    ],
-                  },
-                ].map((group) => (
-                  <div key={group.key}>
-                    <span className="z-label" id={group.key}>
-                      {group.label}
-                    </span>
-                    <div
-                      className="z-seg"
-                      role="radiogroup"
-                      aria-labelledby={group.key}
-                    >
-                      {group.options.map(([id, label]) => (
-                        <label key={id}>
-                          <input
-                            type="radio"
-                            name={group.key}
-                            checked={
-                              (state.preferences[group.key] ||
-                                group.fallback) === id
-                            }
-                            disabled={loading || !!busy || !!stateError}
-                            onChange={() => preferences({ [group.key]: id })}
-                          />
-                          {label}
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
+              <button
+                className="z-switch"
+                role="switch"
+                aria-checked={state.preferences.sourceFailover !== false}
+                disabled={loading || !!busy || !!stateError}
+                onClick={() =>
+                  preferences({
+                    sourceFailover: state.preferences.sourceFailover === false,
+                  })
+                }
+              >
+                Trocar para outra lista quando um canal ou filme falha
+              </button>
+              <h3 className="sub">Estilo das legendas</h3>
+              <SubtitlePresets
+                style={subStyle}
+                onChange={(subtitleStyle) => preferences({ subtitleStyle })}
+              />
               <div
                 className="preview"
-                data-bg={state.preferences.subtitleBackground || "sombra"}
                 role="img"
                 aria-label="Pré-visualização das legendas"
+                style={subtitleVariables(subStyle)}
               >
-                <span
-                  style={{
-                    color: state.preferences.subtitleColor || "#ffffff",
-                    fontSize:
-                      subtitleSize === "large"
-                        ? 30
-                        : subtitleSize === "small"
-                          ? 18
-                          : 23,
-                  }}
-                >
+                <span className="subtitle-preview">
                   Ninguém atravessa estas portas sem o meu consentimento.
                 </span>
               </div>
+              <p className="z-help">
+                Ajuste fino no leitor, em Legendas › Estilo das legendas.
+              </p>
               <p className="save-note">
                 As preferências são guardadas na tua conta.
               </p>

@@ -56,8 +56,43 @@ export interface PlaybackTarget {
   start?: number;
   /** Plays in the page's preview slot instead of full screen. */
   inline?: boolean;
+  /** The same content in another of the member's lists. */
+  source?: Source;
+  /** Lists tried for this content and how many automatic switches happened. */
+  failover?: { tried: string[]; count: number };
   /** Catch-up: a past programme of an archived channel (start ms, length s). */
   catchup?: { start: number; duration: number; title: string };
+}
+export interface Download {
+  id: string;
+  listId: string;
+  section: "movie" | "series";
+  itemId: string;
+  episodeId?: string;
+  title: string;
+  subtitle?: string;
+  container: string;
+  status: "queued" | "downloading" | "paused" | "done" | "failed";
+  bytes: number;
+  total?: number;
+  error?: string;
+  createdAt: number;
+  doneAt?: number;
+  hasPoster: boolean;
+}
+export interface Downloads {
+  enabled: boolean;
+  folder?: string;
+  free?: number;
+  used?: number;
+  items: Download[];
+}
+export interface Source {
+  listId: string;
+  listName: string;
+  id: string;
+  name: string;
+  episodeId?: string;
 }
 export interface Recording {
   id: string;
@@ -82,6 +117,8 @@ export interface TVView {
   history?: boolean;
   /** Several live channels at once. */
   multi?: boolean;
+  /** Films and episodes kept on this Mac. */
+  downloads?: boolean;
 }
 export interface Programme {
   channel?: string;

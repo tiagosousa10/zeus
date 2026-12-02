@@ -102,13 +102,18 @@ function useTVState() {
       removeEventListener("popstate", listener);
     };
   }, []);
+  // Switching lists stops playback, unless the switch was asked to play something.
+  const pendingPlay = useRef<PlaybackTarget | null>(null);
   useEffect(() => {
-    setTarget(null);
+    setTarget(pendingPlay.current);
     setModal(null);
   }, [listId]);
   useEffect(() => {
-    setTarget(null);
+    setTarget(pendingPlay.current);
   }, [folderVisibility]);
+  useEffect(() => {
+    pendingPlay.current = null;
+  }, [listId]);
   // Hiding one channel only stops playback when it is the one playing.
   useEffect(() => {
     const hidden = JSON.parse(hiddenItems) as TVListPrefs["hiddenItems"];
@@ -204,10 +209,11 @@ function useTVState() {
     setSection: (section: Section) => navigate({ section }),
     setCategory: (categoryId?: string) =>
       navigate({ section: view.section, categoryId }),
-    setListId: (id: string) => {
+    setListId: (id: string, play?: PlaybackTarget) => {
       sessionStorage.setItem("zeus-tv-list", id);
+      pendingPlay.current = play ? { ...play, inline: false } : null;
       setChosen(id);
-      setTarget(null);
+      setTarget(pendingPlay.current);
       setModal(null);
       setView({ section: "live" });
     },

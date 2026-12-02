@@ -23,6 +23,21 @@ export function playbackDuration(
   if (remux && Number.isFinite(known) && known > 0) return known;
   return Number.isFinite(native) && native > 0 ? native + base : known;
 }
+/** A list title without language tags, year or quality, for searching subtitles. */
+export function searchableTitle(name: string) {
+  const year = name.match(/[([]((?:19|20)\d{2})[)\]]/)?.[1];
+  const title = name
+    .replace(
+      /^\s*(?:\|\s*)?[[(]?[A-Za-z]{2,4}(?:-[A-Za-z]{2})?[\])]?\s*[|:]\s*/,
+      "",
+    )
+    .replace(/[([]\s*(?:19|20)\d{2}\s*[)\]]/g, "")
+    .replace(/\b(?:4k|uhd|fhd|hd|hevc|1080p|720p|multi(?:sub)?)\b/gi, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return { title: title || name.trim(), year: year ? Number(year) : undefined };
+}
+
 // Starts complete in order even when a view is replaced while the POST is in flight.
 let tail: Promise<unknown> = Promise.resolve();
 export function serializeStart<T>(start: () => Promise<T>): Promise<T> {

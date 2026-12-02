@@ -64,7 +64,11 @@ export function publicSeriesDetail(d: TVSeriesDetail): TVSeriesDetail {
   };
 }
 
-function visibleItems(c: TVCatalog, p: TVListPrefs, section: Section): Item[] {
+export function visibleItems(
+  c: TVCatalog,
+  p: TVListPrefs,
+  section: Section,
+): Item[] {
   const hidden = new Set(
     c[section].categories
       .filter((cat) => isCategoryHidden(cat, p))

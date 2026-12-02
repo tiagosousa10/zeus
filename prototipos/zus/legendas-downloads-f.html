@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zeus · Legendas, fontes e downloads (TIA-764)</title>
+<style>
+:root{--tv:#7de3f0;--ink:#f5f5f7;--dim:#b2b7c0;--mute:#8d9ba3;--line:#ffffff1c;--card:#0f1517;--glass:rgba(22,26,28,.82);--font:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:#f7f7f5;color:#1d1d1f;font-family:var(--font);padding:28px 24px 60px}
+header.doc small{letter-spacing:.3em;font-size:11px;text-transform:uppercase;color:#555}
+header.doc h1{font-size:26px;margin:8px 0 4px;letter-spacing:-.02em}
+header.doc p{margin:0 0 18px;color:#555;font-size:14px}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+.tabs button{font:inherit;font-size:14px;padding:9px 16px;border-radius:99px;border:1px solid #ddd;background:#fff;cursor:pointer}
+.tabs button[aria-pressed=true]{background:#1d1d1f;color:#fff;border-color:#1d1d1f}
+.note{max-width:1100px;font-size:13px;color:#444;margin:14px 0 0;line-height:1.55}
+.note b{color:#111}
+
+.stage{position:relative;max-width:1360px;min-height:900px;border-radius:18px;overflow:hidden;color:var(--ink);background:
+ radial-gradient(60% 40% at 10% 0%,rgba(19,69,83,.55),transparent 70%),radial-gradient(50% 40% at 100% 0%,rgba(83,30,37,.45),transparent 70%),#04070a;box-shadow:0 18px 55px #0003;font-size:14px}
+button{font:inherit;color:inherit;cursor:pointer}
+.pill{border:1px solid var(--line);background:#ffffff09;border-radius:99px;padding:8px 15px;color:#c8cbd1;font-size:13px;white-space:nowrap}
+.pill.on{background:var(--tv);color:#06191c;border-color:var(--tv);font-weight:650}
+.pill.ghost{background:transparent}
+.ib{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:#ffffff09;display:inline-grid;place-items:center;color:#c8cbd1;flex:none}
+.ib.on{color:var(--tv)}
+.topnav{display:flex;align-items:center;gap:14px;padding:16px 30px;background:#0c1416cc;border-bottom:1px solid #ffffff10}
+.topnav b{letter-spacing:.45em;font-size:15px;margin-right:16px}
+.seg{display:flex;gap:4px;padding:4px;border:1px solid var(--line);border-radius:99px}
+.seg span{padding:7px 14px;border-radius:99px;font-size:13px;color:var(--dim)}
+.seg span.on{background:#f5f5f7;color:#111;font-weight:600}
+.grow{flex:1}
+.search{border:1px solid var(--line);border-radius:12px;padding:8px 14px;color:var(--dim);font-size:13px;min-width:170px}
+.main{padding:20px 30px 30px}
+.eyebrow{font:600 10px/1 ui-monospace,Menlo,monospace;letter-spacing:.3em;color:var(--tv);text-transform:uppercase}
+h2.big{font-size:44px;letter-spacing:-.04em;margin:8px 0 18px;font-weight:800}
+.row{display:flex;align-items:center;gap:8px}
+.logo{width:38px;height:38px;border-radius:10px;background:#ffffff14;border:1px solid #ffffff12;display:grid;place-items:center;font-weight:800;font-size:11px;flex:none}
+.num{width:26px;text-align:right;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums;flex:none}
+.bar{height:3px;border-radius:3px;background:#ffffff1f;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--tv)}
+.star{color:var(--mute)}
+.star.on{color:var(--tv)}
+.badge{font-size:10px;font-weight:700;letter-spacing:.05em;padding:3px 7px;border-radius:6px;border:1px solid #7de3f055;background:#7de3f017;color:var(--tv)}
+.badge::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--tv);margin-right:5px;vertical-align:1px}
+.soon{font-size:10px;font-weight:700;letter-spacing:.04em;padding:2px 6px;border-radius:5px;background:#ffffff14;color:var(--mute);margin-left:6px;text-transform:uppercase}
+
+/* Workspace */
+.ws{display:grid;grid-template-columns:230px minmax(0,1fr) 400px;border:1px solid #ffffff14;border-radius:22px;background:#0b1113cc;min-height:600px;overflow:hidden}
+.ws>section{padding:18px;border-right:1px solid #ffffff10;min-width:0}
+.ws>section:last-child{border-right:0;background:#0d1416}
+.portal{display:flex;align-items:center;gap:10px;padding:10px 10px;border-radius:12px;font-size:14px}
+.portal small{margin-left:auto;color:var(--mute);font-size:11px;font-family:ui-monospace,Menlo,monospace}
+.portal.on{background:#ffffff0d;border:1px solid #7de3f040}
+.portal.group{color:var(--dim)}
+.sep{height:1px;background:#ffffff10;margin:10px 0}
+.toolbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.select{border:1px solid var(--line);border-radius:99px;padding:8px 14px;font-size:13px;color:var(--dim);background:#ffffff09}
+.ch{display:flex;align-items:center;gap:12px;padding:9px 10px;border-radius:14px;border:1px solid transparent}
+.ch:hover{background:#ffffff08}
+.ch.sel{background:#7de3f00f;border-color:#7de3f040}
+.ch .t{flex:1;min-width:0}
+.ch .t b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ch .t span{display:block;font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:2px 0 5px}
+.ch .t .bar{width:70%}
+.ch.playing b{color:var(--tv)}
+.count{font-size:12px;color:var(--mute);margin-left:auto}
+.preview{position:relative;aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:linear-gradient(180deg,#1d3236,#2f4a48 50%,#121c1c);border:1px solid #ffffff14}
+.preview svg{position:absolute;inset:auto 0 0 0;width:100%;height:65%}
+.preview .over{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:10px;background:linear-gradient(#0007,transparent 35%,transparent 60%,#000a)}
+.pv-title{display:flex;align-items:center;gap:10px;margin:14px 0 6px}
+.pv-title b{font-size:20px;letter-spacing:-.02em}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 14px}
+.daytabs{display:flex;gap:4px;margin-bottom:8px}
+.prog{display:grid;grid-template-columns:52px 1fr;gap:10px;padding:9px 8px;border-radius:12px;font-size:13px}
+.prog time{color:var(--mute);font-variant-numeric:tabular-nums}
+.prog b{font-weight:600}
+.prog p{margin:4px 0 0;color:var(--dim);font-size:12px;line-height:1.45}
+.prog.now{background:#7de3f00d;border:1px solid #7de3f030}
+.prog.past{opacity:.6}
+.prog .meta{display:flex;align-items:center;gap:8px;margin-top:4px;font-size:12px;color:var(--dim)}
+
+/* Sort menu / context */
+.pop{position:absolute;background:var(--glass);backdrop-filter:blur(26px);border:1px solid #ffffff1f;border-radius:16px;padding:8px;box-shadow:0 20px 60px #000a;z-index:3;min-width:230px}
+.pop button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;background:transparent;padding:9px 10px;border-radius:10px;font-size:13px}
+.pop button:hover{background:#ffffff12}
+.pop button.sel{color:var(--tv)}
+.pop .chk{width:14px}
+.toast{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);background:var(--glass);backdrop-filter:blur(20px);border:1px solid #ffffff1f;border-radius:14px;padding:12px 16px;font-size:13px;display:flex;gap:12px;align-items:center;box-shadow:0 20px 50px #000a}
+.toast button{border:0;background:transparent;color:var(--tv);font-weight:650}
+
+/* Player panel */
+.player{position:absolute;inset:0;background:#000}
+.player .scene{position:absolute;inset:0;background:radial-gradient(60% 50% at 40% 30%,#c9b98a44,transparent 70%),linear-gradient(180deg,#1d3236,#2f4a48 45%,#121c1c)}
+.player .scene svg{position:absolute;inset:auto 0 0 0;width:100%;height:70%}
+.player .top{position:absolute;left:24px;right:440px;top:20px;display:flex;align-items:center;gap:12px}
+.player .top b{font-size:18px}
+.player .top span{font-size:12px;color:#e2e2e6cc;display:block}
+.player .bot{position:absolute;left:24px;right:440px;bottom:20px}
+.side{position:absolute;top:0;right:0;bottom:0;width:410px;background:var(--glass);backdrop-filter:blur(28px);border-left:1px solid #ffffff1a;padding:18px;display:flex;flex-direction:column;gap:10px}
+.side h3{margin:0;font-size:18px}
+.side .ch{border-radius:12px}
+
+/* Guide */
+.days{display:flex;gap:6px;overflow:auto;padding-bottom:4px}
+.days .pill{padding:7px 12px}
+.days .pill small{display:block;font-size:10px;opacity:.75}
+.ginfo{display:grid;grid-template-columns:320px 1fr;gap:18px;border:1px solid #ffffff14;border-radius:20px;background:#0b1113cc;padding:14px;margin:14px 0}
+.ginfo .preview{aspect-ratio:16/9}
+.ginfo h3{margin:4px 0 4px;font-size:22px;letter-spacing:-.02em}
+.ginfo p{margin:6px 0;color:var(--dim);line-height:1.5;font-size:13px;max-width:640px}
+.grid{position:relative;border:1px solid #ffffff12;border-radius:18px;overflow:hidden;background:#090e10}
+.ghead{display:grid;grid-template-columns:210px 1fr;border-bottom:1px solid #ffffff12;font-size:12px;color:var(--mute)}
+.ghead .ctl{display:flex;gap:4px;align-items:center;padding:8px 8px}
+.ghead .ctl .pill{padding:5px 8px;font-size:11px}
+.ticks{position:relative;height:40px}
+.ticks span{position:absolute;top:13px;transform:translateX(-50%)}
+.grow-row{display:grid;grid-template-columns:210px 1fr;border-bottom:1px solid #ffffff0c;height:58px}
+.gch{display:flex;align-items:center;gap:10px;padding:0 12px;font-size:13px;border-right:1px solid #ffffff0c}
+.gch b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lane{position:relative}
+.blk{position:absolute;top:6px;bottom:6px;border-radius:12px;border:1px solid #ffffff14;background:#121a1d;padding:7px 10px;font-size:12px;overflow:hidden;white-space:nowrap}
+.blk time{display:block;color:var(--mute);font-size:11px}
+.blk b{font-weight:600}
+.blk.past{opacity:.55}
+.blk.onair{border-color:#7de3f055;background:#10201f}
+.blk.sel{outline:2px solid var(--tv);outline-offset:-2px}
+.blk.noinfo{background:repeating-linear-gradient(135deg,#ffffff06 0 8px,transparent 8px 16px);color:var(--mute);border-style:dashed}
+.nowline{position:absolute;top:0;bottom:0;width:2px;background:#ff5a4e;z-index:2}
+.nowline::before{content:"";position:absolute;top:-1px;left:-4px;width:10px;height:10px;border-radius:50%;background:#ff5a4e}
+
+/* Manage */
+.modal{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:760px;max-width:calc(100% - 40px);background:#111719;border:1px solid #ffffff1a;border-radius:28px;padding:26px;box-shadow:0 30px 90px #000c}
+.modal h3{font-size:26px;margin:0 0 6px;letter-spacing:-.02em}
+.modal p.lead{margin:0 0 14px;color:var(--dim)}
+.item{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid #ffffff14;border-radius:16px;margin-bottom:8px;background:#ffffff05}
+.item .t{flex:1}
+.item .t small{display:block;color:var(--mute);font-size:12px;margin-top:2px}
+.dimmed{position:absolute;inset:0;background:#000b;backdrop-filter:blur(6px)}
+.field{border:1px solid #ffffff1f;border-radius:12px;padding:11px 14px;color:var(--dim);background:#0b1012;font-size:13px}
+.toggle{width:42px;height:24px;border-radius:99px;background:var(--tv);position:relative;flex:none}
+.toggle::after{content:"";position:absolute;top:3px;right:3px;width:18px;height:18px;border-radius:50%;background:#0b1214}
+.cover{display:flex;align-items:center;gap:12px;margin-top:12px;font-size:13px;color:var(--dim)}
+.cover .bar{flex:1;height:6px}
+h4{margin:18px 0 8px;font-size:14px}
+[hidden]{display:none!important}
+
+.pl{position:relative;height:640px;background:radial-gradient(70% 70% at 40% 40%,#4a5a5e,#0b1012 75%);overflow:hidden}
+.pl .cue{position:absolute;left:50%;transform:translateX(-50%);bottom:var(--el,110px);text-align:center;font-size:var(--fs,30px);font-weight:var(--fw,600);color:var(--fc,#fff);background:var(--bg,transparent);padding:4px 12px;border-radius:6px;text-shadow:var(--ts,0 2px 4px #000c,0 0 2px #000)}
+.pl .ctrls{position:absolute;left:0;right:0;bottom:0;padding:16px 22px;background:linear-gradient(transparent,#000c);display:flex;align-items:center;gap:12px}
+.pl .ctrls .bar{flex:1;height:4px;border-radius:9px;background:#ffffff30;position:relative}
+.pl .ctrls .bar::after{content:"";position:absolute;left:0;top:0;bottom:0;width:38%;background:#fff;border-radius:9px}
+.pl .ttl{position:absolute;left:22px;top:18px;font-weight:700}
+.pl .ttl small{display:block;color:var(--dim);font-weight:400}
+.side{position:absolute;right:16px;top:16px;bottom:70px;width:420px;background:#0f1517f2;backdrop-filter:blur(26px);border:1px solid #ffffff1c;border-radius:22px;padding:16px;display:flex;flex-direction:column;gap:10px;z-index:3;box-shadow:0 30px 90px #000c;overflow:hidden}
+.side h4{margin:0;font-size:17px}
+.side .sub{color:var(--dim);font-size:12px}
+.res{display:grid;grid-template-columns:40px 1fr auto;gap:10px;align-items:center;padding:10px;border-radius:14px;border:1px solid transparent;font-size:13px}
+.res.best{border-color:#7de3f055;background:#7de3f00d}
+.res .lg{font-weight:800;font-size:11px;text-align:center;padding:5px 0;border-radius:8px;background:#ffffff12}
+.res small{display:block;color:var(--mute);font-size:11px;margin-top:2px}
+.tg{display:inline-block;font-size:10px;font-weight:700;padding:2px 7px;border-radius:99px;margin:4px 4px 0 0}
+.tg.b{background:#7de3f0;color:#032027}
+.tg.f{background:#9be37d26;color:#b9f0a0;border:1px solid #9be37d55}
+.quota{margin-top:auto;font-size:12px;color:var(--mute);display:flex;justify-content:space-between}
+.presets{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.presets div{border:1px solid #ffffff1c;border-radius:12px;padding:10px 4px;text-align:center;font-size:11px;color:var(--dim)}
+.presets div b{display:block;font-size:15px;margin-bottom:4px;color:#fff}
+.presets div.on{border-color:#7de3f0;background:#7de3f01a;color:#fff}
+.ctl{display:grid;grid-template-columns:110px 1fr auto;gap:10px;align-items:center;font-size:13px;padding:4px 0}
+.ctl .tr{height:4px;border-radius:9px;background:linear-gradient(90deg,#7de3f0 var(--v,50%),#ffffff26 0)}
+.sw2{display:flex;gap:6px}
+.sw2 i{width:20px;height:20px;border-radius:50%;border:2px solid #ffffff30}
+.sw2 i.on{border-color:#7de3f0;box-shadow:0 0 0 2px #0f1517 inset}
+.toast{position:absolute;left:50%;top:22px;transform:translateX(-50%);padding:10px 16px;border-radius:99px;background:#11171af2;border:1px solid #ffffff1f;font-size:13px;z-index:4;display:flex;gap:10px;align-items:center}
+.toast b{color:#7de3f0}
+.src{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:10px;border-radius:14px;border:1px solid #ffffff12;font-size:13px}
+.src small{display:block;color:var(--mute);font-size:11px}
+.src.now{border-color:#7de3f055;background:#7de3f00d}
+.src.bad{opacity:.55}
+.dl{display:grid;grid-template-columns:64px 1fr auto;gap:14px;align-items:center;padding:12px;border-radius:16px;border:1px solid #ffffff12;background:#ffffff05;margin-bottom:10px}
+.dl .th{aspect-ratio:2/3;border-radius:10px;background:linear-gradient(160deg,#355a5e,#0e1719)}
+.dl small{display:block;color:var(--dim);font-size:12px;margin-top:3px}
+.dl .pb{height:4px;border-radius:9px;background:#ffffff1a;margin-top:8px;overflow:hidden}
+.dl .pb i{display:block;height:100%;background:#7de3f0;width:var(--p)}
+.disk{display:flex;gap:16px;align-items:center;font-size:13px;color:var(--dim);margin:6px 0 16px}
+.disk span{flex:1;max-width:300px;height:6px;border-radius:9px;background:linear-gradient(90deg,#7de3f0 34%,#ffffff1a 0)}
+.acct{max-width:760px;border:1px solid #ffffff1c;border-radius:22px;padding:22px;background:#ffffff05;margin-bottom:16px}
+.field{display:grid;grid-template-columns:180px 1fr;gap:12px;align-items:center;margin:10px 0;font-size:13px}
+.field span.in{padding:10px 14px;border-radius:99px;border:1px solid #ffffff1c;background:#ffffff09;color:var(--dim)}
+</style>
+</head>
+<body>
+<header class="doc">
+ <small>Zeus / TIA-764 · Fase F · Legendas, fontes e downloads</small>
+ <h1>Legendas que encaixam, canais que não caem, filmes para levar.</h1>
+ <p>Fluxos da Zus Player no estilo actual do leitor do Zeus. Mockups sem dados reais.</p>
+</header>
+<nav class="tabs" id="tabs"></nav>
+<section class="stage" id="stage"></section>
+<p class="note" id="note"></p>
+<script>
+const player=(title,sub,cue,extra='',vars='')=>`<div class="pl" style="${vars}"><div class="ttl">${title}<small>${sub}</small></div><div class="cue">${cue}</div><div class="ctrls"><span>▶</span><span>47:12</span><div class="bar"></div><span>1:58:00</span><span title="Legendas">CC</span><span>⚙</span><span>⤢</span></div>${extra}</div>`;
+const states=[
+{id:'search',label:'Procurar legendas',html:()=>player('O Último Farol','Filme · 2024 · lista Casa','A luz voltou a acender-se esta noite.',`<div class="side"><div class="row"><h4 style="flex:1">Legendas online</h4><span class="ib">✕</span></div><span class="sub">OpenSubtitles · O Último Farol (2024)</span><div class="row" style="gap:6px;flex-wrap:wrap"><button class="pill on">Português</button><button class="pill">Português (BR)</button><button class="pill">Inglês</button><button class="pill">+ língua</button></div>${[['PT','O.Ultimo.Farol.2024.1080p.WEB-DL','23,976 fps · 4 812 downloads',['b','f']],['PT','O Último Farol (2024) BluRay','23,976 fps · 1 204 downloads',['f']],['PT','The.Last.Lighthouse.2024.HDTV','25 fps · 310 downloads',[]],['BR','O.Ultimo.Farol.2024.WEBRip','23,976 fps · 2 950 downloads',['f']]].map(r=>`<div class="res ${r[3].includes('b')?'best':''}"><span class="lg">${r[0]}</span><div>${r[1]}<small>${r[2]}</small>${r[3].map(t=>`<span class="tg ${t}">${t==='b'?'Melhor correspondência':'Ajusta a este vídeo'}</span>`).join('')}</div><button class="pill">Usar</button></div>`).join('')}<div class="quota"><span>Restam 4 de 5 downloads hoje</span><span>Atraso guardado: −0,5 s</span></div></div>`),
+ note:'No menu <b>Legendas</b> do leitor (filmes e séries da TV e Cinema) aparece <b>Procurar online…</b>. Pesquisa no <b>OpenSubtitles</b> pelo título, ano, temporada e episódio, nas línguas preferidas da Conta. <b>Melhor correspondência</b> = nome do ficheiro mais parecido e mais descarregada; <b>Ajusta a este vídeo</b> = fps da legenda a ±0,15 do vídeo (medido no leitor). A legenda escolhida e o <b>atraso</b> ficam guardados por título e voltam na próxima vez. Mostra quantos downloads restam hoje.'},
+{id:'style',label:'Estilo das legendas',html:()=>player('O Último Farol','Filme · 2024','A luz voltou a acender-se esta noite.',`<div class="side"><div class="row"><h4 style="flex:1">Estilo das legendas</h4><span class="ib">✕</span></div><div class="presets">${[['Aa','Clássico',1],['Aa','Caixa',0],['Aa','Grande',0],['Aa','Amarelo',0],['Aa','Cinema',0]].map(p=>`<div class="${p[2]?'on':''}"><b>${p[0]}</b>${p[1]}</div>`).join('')}</div>${[['Tamanho','100%',55],['Contorno','2 px',40],['Sombra','média',50],['Fundo','0%',0],['Elevação','8%',30]].map(c=>`<div class="ctl">${c[0]}<div class="tr" style="--v:${c[2]}%"></div><span class="sub">${c[1]}</span></div>`).join('')}<div class="ctl">Cor<div class="sw2"><i class="on" style="background:#fff"></i><i style="background:#f5d36e"></i><i style="background:#7de3f0"></i><i style="background:#9be37d"></i></div><span></span></div><div class="ctl">Letra<div class="row" style="gap:6px"><button class="pill on">Sans</button><button class="pill">Serif</button><button class="pill">B</button><button class="pill"><i>I</i></button></div><span></span></div><div class="ctl">Estilos ASS<div class="sub">Substituir pelos meus</div><span class="sw" style="width:34px;height:20px;border-radius:99px;background:#7de3f0;display:inline-block"></span></div><div class="quota"><span>Pré-visualização no vídeo</span><span>Repor</span></div></div>`,'--fs:30px'),
+ note:'<b>Estilo das legendas</b> no menu ⚙ do leitor (e na Conta): 5 predefinições (Clássico, Caixa, Grande, Amarelo, Cinema) e ajuste fino de letra, tamanho, negrito/itálico, cor, contorno, sombra, caixa de fundo e elevação. A pré-visualização é a própria legenda no vídeo. Opção para substituir os estilos de legendas ASS. Guardado por Membro e aplicado em todo o Zeus.'},
+{id:'failover',label:'Fontes e alternativa',html:()=>player('RTP1','Ao vivo · Telejornal','',`<div class="toast">⟳ O canal falhou na lista <b>Casa</b> · a tentar na lista <b>Viagem</b> (2 de 4)</div><div class="side" style="top:70px"><div class="row"><h4 style="flex:1">Fontes</h4><span class="ib">✕</span></div><span class="sub">O mesmo canal noutras listas tuas.</span>${[['Casa','RTP1 HD · falhou há 10 s','bad',''],['Viagem','RTP1 · a ligar…','now','A ligar'],['Hotel','PT | RTP 1 FHD','','Usar'],['Backup M3U','RTP1','','Usar']].map(s=>`<div class="src ${s[2]}"><div><b>${s[0]}</b><small>${s[1]}</small></div>${s[3]?`<button class="pill ${s[2]==='now'?'on':''}">${s[3]}</button>`:'<span class="sub">✕</span>'}</div>`).join('')}<div class="quota"><span>Troca automática até 4 vezes</span><span>Desligar</span></div></div>`),
+ note:'Quando um canal, filme ou episódio <b>falha</b> depois das novas tentativas, o Zeus procura o mesmo conteúdo nas <b>outras listas</b> do Membro (mesmo nome, número/EPG ou título e ano) e troca sozinho, até <b>4 vezes</b>, com um aviso discreto. O botão <b>Fontes</b> do leitor mostra as alternativas e deixa escolher à mão. O progresso de filmes e séries continua no mesmo ponto. A troca automática pode ser desligada.'},
+{id:'download',label:'Descarregar (app)',html:()=>`<div class="topnav"><b>ZEUS</b><div class="seg"><span>Cinema</span><span class="on">TV</span></div><div class="seg"><span>Ao vivo</span><span class="on">Séries</span><span>Filmes</span><span>⬇ Downloads</span></div><span class="grow"></span><span class="search">⌕ Pesquisar ⌘K</span></div><div class="main"><div class="row" style="gap:28px;align-items:flex-start"><div style="width:220px;aspect-ratio:2/3;border-radius:18px;background:linear-gradient(160deg,#355a5e,#0e1719)"></div><div style="flex:1"><div class="eyebrow">DRAMA · 2 TEMPORADAS</div><h2 class="big" style="margin:6px 0">Marés</h2><div class="row" style="margin:14px 0"><button class="pill on">▶ Próximo · T1 · E5</button><button class="pill">⬇ Descarregar temporada 1</button><button class="pill">★ Favorito</button></div>${[['1 · A partida','Descarregado · 412 MB','✓ Offline'],['2 · Nevoeiro','Na fila','⏸'],['3 · A ilha','A descarregar · 64%','⏸'],['4 · Corrente fria','','⬇'],['5 · Faróis','','⬇']].map(e=>`<div class="src" style="margin-bottom:6px"><div><b>${e[0]}</b><small>${e[1]||'52 min'}</small></div><button class="pill">${e[2]}</button></div>`).join('')}</div></div></div>`,
+ note:'Só na <b>app para Mac</b>: ⬇ em filmes, episódios, temporadas e série inteira. Cada episódio mostra o estado (na fila, a descarregar %, offline). Na versão web os botões não aparecem. O que está descarregado é reproduzido a partir do disco, mesmo sem internet, e tem prioridade sobre o stream.'},
+{id:'downloads',label:'Página Downloads',html:()=>`<div class="topnav"><b>ZEUS</b><div class="seg"><span>Cinema</span><span class="on">TV</span></div><div class="seg"><span>Ao vivo</span><span>Séries</span><span>Filmes</span><span class="on">⬇ Downloads</span></div><span class="grow"></span></div><div class="main"><div class="row"><h2 class="big" style="flex:1;margin:4px 0">Downloads</h2><button class="pill">⏸ Pausar tudo</button></div><div class="disk">12,4 GB usados<span></span>36 GB livres · pasta ~/Movies/Zeus</div><div class="eyebrow" style="margin:10px 0">A DESCARREGAR · 1 de 3</div>${[['Marés · T1 E3 · A ilha','A descarregar · 263 de 410 MB · 4,2 MB/s · faltam 35 s','64%','⏸ Pausar'],['Marés · T1 E2 · Nevoeiro','Na fila','0%','✕'],['O Último Farol','Em pausa · 1,1 de 2,3 GB','48%','▶ Retomar']].map(d=>`<div class="dl"><div class="th"></div><div><b>${d[0]}</b><small>${d[1]}</small><div class="pb"><i style="--p:${d[2]}"></i></div></div><button class="pill">${d[3]}</button></div>`).join('')}<div class="eyebrow" style="margin:20px 0 10px">NO DISPOSITIVO</div>${[['Marés · T1 E1 · A partida','412 MB · lista Casa · há 2 dias'],['Corrente fria','2,1 GB · lista Casa · há 1 semana']].map(d=>`<div class="dl"><div class="th"></div><div><b>${d[0]}</b><small>${d[1]}</small></div><div class="row" style="gap:6px"><button class="pill on">▶ Ver offline</button><button class="pill">Apagar</button></div></div>`).join('')}</div>`,
+ note:'<b>Downloads</b> (só na app): fila sequencial com progresso, velocidade e tempo restante; <b>pausar/retomar</b> (também depois de fechar a app); cancelar; espaço em disco. Ao lado de cada ficheiro guarda os dados do título e o poster, por isso a página funciona sem internet. «Ver offline» abre o leitor normal com o ficheiro local; o progresso continua a ser guardado.'},
+{id:'account',label:'Conta · OpenSubtitles',html:()=>`<div class="topnav"><b>ZEUS</b><span class="grow"></span></div><div class="main"><h2 class="big" style="margin:4px 0 16px">Conta</h2><div class="acct"><div class="eyebrow">LEGENDAS ONLINE · OPENSUBTITLES</div><div class="field">Chave da API<span class="in">•••••••••••••••• ✓ válida</span></div><div class="field">Utilizador (opcional)<span class="in">tiago_s</span></div><div class="field">Palavra-passe<span class="in">••••••••</span></div><p class="sub">Sem utilizador: 5 downloads por dia. Com conta gratuita: 20 por dia. Os dados ficam cifrados e nunca saem do teu servidor.</p></div><div class="acct"><div class="eyebrow">ESTILO DAS LEGENDAS</div><div class="presets" style="margin-top:12px">${['Clássico','Caixa','Grande','Amarelo','Cinema'].map((p,i)=>`<div class="${i===0?'on':''}"><b>Aa</b>${p}</div>`).join('')}</div><p class="sub" style="margin-top:12px">Ajuste fino no leitor, em ⚙ › Estilo das legendas.</p></div><div class="acct"><div class="eyebrow">FONTES</div><div class="field">Trocar de lista quando falha<span class="in">Ligado · até 4 tentativas</span></div></div></div>`,
+ note:'Na <b>Conta</b>: chave da API do OpenSubtitles (como já existe para o TMDB) e, opcionalmente, utilizador e palavra-passe para mais downloads por dia; as predefinições de estilo; e o interruptor da troca automática de fontes. Tudo guardado cifrado por Membro.'}
+];
+const tabs=document.getElementById('tabs'),stage=document.getElementById('stage'),note=document.getElementById('note');
+function show(id){const s=states.find(x=>x.id===id);stage.innerHTML=s.html();note.innerHTML=s.note;[...tabs.children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===id));history.replaceState(null,'','#'+id)}
+states.forEach(s=>{const b=document.createElement('button');b.textContent=s.label;b.dataset.id=s.id;b.onclick=()=>show(s.id);tabs.append(b)});
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(states.some(s=>s.id===h))show(h)});
+show(states.some(s=>s.id===location.hash.slice(1))?location.hash.slice(1):'search');
+</script>
+</body>
+</html>

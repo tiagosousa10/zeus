@@ -6,7 +6,7 @@ import { configFields, validateConfig } from "../addons/config.js";
 import { streamEndpoint } from "../addons/stream-service.js";
 import { eq } from "drizzle-orm";
 
-import { publicState } from "./models.js";
+import { mergePreferences, publicState } from "./models.js";
 
 export const readMemberState = async (memberId: string) =>
   publicState(await getState(memberId));
@@ -70,5 +70,10 @@ export const updateMemberState = async (
       }
     }
   }
+  if (body.preferences)
+    body.preferences = mergePreferences(
+      (await getState(memberId)).preferences,
+      body.preferences,
+    );
   return publicState(await patchState(memberId, body, true));
 };

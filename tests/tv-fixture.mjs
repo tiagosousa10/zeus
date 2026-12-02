@@ -19,7 +19,10 @@ export const tvState = {
   ],
   tv: {},
 };
-export async function tvFixture(page, { media, largeSearch = false } = {}) {
+export async function tvFixture(
+  page,
+  { media, largeSearch = false, downloads: downloadsOn = false } = {},
+) {
   const member = await mockMember(page, tvState),
     now = Date.now(),
     requests = [],
@@ -64,7 +67,91 @@ export async function tvFixture(page, { media, largeSearch = false } = {}) {
     compatibilityAvailable = false,
     failedPlay = false,
     limitedPlay = false,
+    sources = [],
     multiScreens = 4;
+  // Downloads, online subtitles and other sources live in memory too.
+  const downloads = [];
+  await page.route("**/api/downloads**", async (route) => {
+    const u = new URL(route.request().url());
+    const method = route.request().method();
+    requests.push({ path: u.pathname, query: u.search, method });
+    const [, , , id, action] = u.pathname.split("/");
+    if (!downloadsOn)
+      return route.fulfill({ json: { enabled: false, items: [] } });
+    if (u.pathname === "/api/downloads" && method === "POST") {
+      const body = route.request().postDataJSON();
+      const item = {
+        id: `d${downloads.length + 1}`,
+        listId: body.listId,
+        section: body.section,
+        itemId: body.id,
+        ...(body.episodeId ? { episodeId: body.episodeId } : {}),
+        title: `${body.section === "movie" ? "Filme" : "Série"} ${body.id}`,
+        container: "mp4",
+        status: "downloading",
+        bytes: 0,
+        total: 1000,
+        createdAt: Date.now(),
+        hasPoster: false,
+      };
+      downloads.push(item);
+      return route.fulfill({ status: 201, json: item });
+    }
+    const found = downloads.find((d) => d.id === id);
+    if (action === "file")
+      return media
+        ? media(route)
+        : route.fulfill({ status: 404, body: "No media fixture" });
+    if (action === "pause" && found) found.status = "paused";
+    if (action === "resume" && found) found.status = "downloading";
+    if (method === "DELETE" && found)
+      downloads.splice(downloads.indexOf(found), 1);
+    if (found && action) return route.fulfill({ json: found });
+    return route.fulfill({
+      json: {
+        enabled: true,
+        folder: "/Users/zeus/Library/Application Support/Zeus/downloads",
+        free: 40 * 1024 ** 3,
+        used: 2 * 1024 ** 3,
+        items: downloads,
+      },
+    });
+  });
+  await page.route("**/api/subtitles/online**", async (route) => {
+    const u = new URL(route.request().url());
+    requests.push({ path: u.pathname, query: u.search, method: "GET" });
+    if (u.pathname.endsWith("/online"))
+      return route.fulfill({
+        json: [
+          {
+            fileId: 77,
+            language: "pt-pt",
+            release: "Filme.0.2024.1080p.WEB",
+            fps: 23.976,
+            downloads: 4812,
+            hearingImpaired: false,
+            trusted: true,
+          },
+          {
+            fileId: 78,
+            language: "pt-pt",
+            release: "Filme.0.2024.HDTV",
+            fps: 25,
+            downloads: 310,
+            hearingImpaired: false,
+            trusted: false,
+          },
+        ],
+      });
+    return route.fulfill({
+      status: 200,
+      headers: {
+        "content-type": "text/vtt; charset=utf-8",
+        "x-subtitles-remaining": "4",
+      },
+      body: "WEBVTT\n\n00:00:00.000 --> 00:00:30.000\nA luz voltou a acender-se.\n",
+    });
+  });
   // Recordings live in memory for the page's lifetime.
   const recordings = [];
   await page.route("**/api/recordings**", async (route) => {
@@ -158,6 +245,8 @@ export async function tvFixture(page, { media, largeSearch = false } = {}) {
         url: `/api/iptv/play/${token}/${playbackMode === "hls" ? "index.m3u8" : playbackMode === "mpegts" ? "stream.ts" : playbackMode === "remux" ? "remux" : "file.mp4"}`,
         remux: playbackMode === "remux",
       };
+    } else if (p.endsWith("/sources")) {
+      json = sources;
     } else if (p.endsWith("/multi")) {
       json = { screens: multiScreens };
     } else if (/\/live\/hidden$/.test(p)) {
@@ -490,6 +579,8 @@ export async function tvFixture(page, { media, largeSearch = false } = {}) {
     failNextPlay: () => (failedPlay = true),
     limitNextScreen: () => (limitedPlay = true),
     setMultiScreens: (v) => (multiScreens = v),
+    setSources: (v) => (sources = v),
+    downloads,
     setGuideError: (v) => (guideError = v),
   };
 }
