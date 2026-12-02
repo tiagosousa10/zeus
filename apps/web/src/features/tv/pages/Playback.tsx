@@ -789,6 +789,14 @@ function PlaybackView({
                     <Icon name="clock" />
                   </button>
                   <button
+                    className="zp-ib"
+                    aria-label="Abrir em multi-ecrã"
+                    title="Abrir em multi-ecrã"
+                    onClick={() => tv.openMulti(target.id)}
+                  >
+                    <Icon name="grid" />
+                  </button>
+                  <button
                     className={`zp-ib ${channelsOpen ? "is-on" : ""}`}
                     aria-label="Canais"
                     title="Canais (Enter)"

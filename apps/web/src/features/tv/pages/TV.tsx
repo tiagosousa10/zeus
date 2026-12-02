@@ -10,6 +10,7 @@ import Search from "./Search";
 import Folders from "./Folders";
 import Lists from "./Lists";
 import Recordings from "./Recordings";
+import Multi from "./Multi";
 import { EmptyState, Skeleton } from "../components/ui";
 import { sectionNames } from "../models/helpers";
 import "../styles/tv.css";
@@ -68,6 +69,11 @@ export function TVApp({ modules = {} }: { modules?: TVModules }) {
             >
               Gravações
             </button>
+            <button
+              onClick={() => tv.navigate({ section: "live", multi: true })}
+            >
+              Multi-ecrã
+            </button>
           </div>
         )}
         {tv.error && <p role="alert">{tv.error}</p>}
@@ -115,7 +121,8 @@ export function TVApp({ modules = {} }: { modules?: TVModules }) {
           )
         )}
       </main>
-      {tv.target && modules.playback}
+      {tv.view.multi && tv.list && tv.summary && modules.guide && <Multi />}
+      {tv.target && !tv.view.multi && modules.playback}
       {tv.modal === "search" && <Search />}
       {tv.modal === "folders" && <Folders />}
       {tv.modal === "lists" && <Lists />}
