@@ -142,6 +142,8 @@ function createDesktopRuntime({ app, utilityProcess, onUnexpectedExit }) {
             ZEUS_WEB_DIST: path.join(root, "apps/web/dist"),
             ZEUS_MOTOR_URL: `http://127.0.0.1:${motor.port}`,
             ZEUS_FFMPEG_PATH: resolveFfmpeg() || "",
+            // Films and episodes can be kept on this Mac to watch offline.
+            ZEUS_DOWNLOADS: "1",
           },
           serviceName: "Zeus API",
         },
