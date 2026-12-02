@@ -589,6 +589,7 @@ function ScreenCell({
     };
     // Armed when this screen's start leaves the queue, so six screens do not time out waiting.
     let watchdog: ReturnType<typeof setTimeout> | undefined;
+    let paced: ReturnType<typeof setTimeout> | undefined;
     function fail() {
       if (disposed || failed) return;
       failed = true;
@@ -668,6 +669,15 @@ function ScreenCell({
       void v.play().catch(() => {});
     }).catch((e: unknown) => {
       if (disposed) return;
+      // Pacing protects the provider: this screen waits its turn without spending a retry.
+      if (e instanceof ApiError && e.code === "rate_limited") {
+        clearTimeout(watchdog);
+        paced = setTimeout(
+          () => setAttempt((a) => a + 1),
+          (e.retryAfter ?? 1) * 1000,
+        );
+        return;
+      }
       if (e instanceof ApiError && e.status === 429) {
         failed = true;
         clearTimeout(watchdog);
@@ -679,6 +689,7 @@ function ScreenCell({
     return () => {
       disposed = true;
       controller.abort();
+      clearTimeout(paced);
       clearTimeout(watchdog);
       v.removeEventListener("waiting", waiting);
       v.removeEventListener("stalled", waiting);

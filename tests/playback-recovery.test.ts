@@ -1,10 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PlaybackRecovery } from "../apps/web/src/features/tv/models/recovery";
-test("five retries, duplicate failures coalesce, playback cancels pending retry", () => {
+test("three spaced retries, duplicate failures coalesce, playback cancels pending retry", () => {
   const queued: (() => void)[] = [];
   const retries: number[] = [];
-  const schedule = (f: () => void) => {
+  const delays: number[] = [];
+  const schedule = (f: () => void, delay: number) => {
+    delays.push(delay);
     queued.push(f);
     return () => {
       const i = queued.indexOf(f);
@@ -12,13 +14,14 @@ test("five retries, duplicate failures coalesce, playback cancels pending retry"
     };
   };
   const recovery = new PlaybackRecovery((n) => retries.push(n), schedule);
-  for (let n = 1; n <= 5; n++) {
+  for (let n = 1; n <= 3; n++) {
     assert.equal(recovery.fail(), true);
     recovery.fail();
     assert.equal(queued.length, 1);
     queued.shift()!();
   }
-  assert.deepEqual(retries, [1, 2, 3, 4, 5]);
+  assert.deepEqual(retries, [1, 2, 3]);
+  assert.deepEqual(delays, [3000, 6000, 12000]);
   assert.equal(recovery.fail(), false);
   recovery.reset();
   recovery.fail();

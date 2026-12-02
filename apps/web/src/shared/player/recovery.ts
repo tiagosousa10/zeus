@@ -11,7 +11,8 @@ export class PlaybackRecovery {
   constructor(
     private retry: (attempt: number) => void,
     private schedule: Schedule = defaultSchedule,
-    private limits = { attempts: 5, base: 1000 },
+    // Few, spaced retries: providers block accounts that reconnect too often.
+    private limits = { attempts: 3, base: 3000 },
   ) {}
   get attempts() {
     return this.limits.attempts;
@@ -26,7 +27,7 @@ export class PlaybackRecovery {
         this.cancel = undefined;
         if (!this.disposed) this.retry(attempt);
       },
-      Math.min(10000, this.limits.base * 2 ** (attempt - 1)),
+      Math.min(20000, this.limits.base * 2 ** (attempt - 1)),
     );
     return true;
   }
