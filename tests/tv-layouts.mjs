@@ -153,6 +153,20 @@ try {
     await page.locator(".tv-channel-main").first().click();
     await page.locator(".tv-player").waitFor();
     assert.equal(fixture.starts.at(-1).section, "live");
+    if (width === 1440) {
+      await page.locator(".tv-workspace--preview").waitFor();
+      await capture("workspace-preview");
+      const row = await page.locator(".tv-channel-main").first().boundingBox();
+      const list = await page
+        .locator(".tv-workspace > .tv-live-results")
+        .boundingBox();
+      const preview = await page.locator(".tv-preview").boundingBox();
+      assert.ok(row.height <= 60, "preview rows match the portal list");
+      assert.ok(
+        Math.abs(preview.width - list.width) <= 2,
+        "the preview is as wide as the channel list",
+      );
+    }
     await page.getByRole("button", { name: "Fechar", exact: true }).click();
     await expect(page.locator(".tv-workspace")).toBeVisible();
     await page.evaluate(() =>
