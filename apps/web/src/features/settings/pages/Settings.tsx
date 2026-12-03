@@ -705,7 +705,7 @@ export default function Settings() {
         {
           id: "failover",
           label: "Trocar para outra lista quando falha",
-          hint: "Procura o mesmo conteúdo nas tuas outras listas, até 4 vezes.",
+          hint: "Procura o mesmo conteúdo nas tuas outras listas, até 2 vezes.",
           control: (
             <Switch
               label="Trocar para outra lista quando falha"

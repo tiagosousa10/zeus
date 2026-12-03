@@ -172,7 +172,7 @@ try {
     390,
   );
   await page.setViewportSize({ width: 1440, height: 900 });
-  // Failed start: initial request + exactly five automatic reconnects, then manual recovery.
+  // Failed start: initial request + exactly three spaced reconnects, then manual recovery.
   let starts = 0;
   await page.route("**/api/iptv/lists/*/play", (r) => {
     starts++;
@@ -192,20 +192,20 @@ try {
       throw e;
     });
   await page.clock.install();
-  for (let i = 1; i <= 6; i++) {
+  for (let i = 1; i <= 4; i++) {
     await page.waitForFunction(
       (n) =>
         document.querySelector(".tv-player-error") ||
         document
           .querySelector(".tv-player .zp-loading")
-          ?.textContent?.includes(`${n}/5`),
+          ?.textContent?.includes(`${n}/3`),
       i,
     );
-    if (i < 6) await page.clock.fastForward(11000);
+    if (i < 4) await page.clock.fastForward(21000);
   }
-  assert.equal(starts, 6);
+  assert.equal(starts, 4);
   await page.clock.fastForward(120000);
-  assert.equal(starts, 6);
+  assert.equal(starts, 4);
   await page.screenshot({ path: out + "/player-exhausted.png" });
   await page
     .getByRole("button", { name: "Tentar de novo", exact: true })
@@ -213,9 +213,9 @@ try {
   await page.waitForFunction(() =>
     document
       .querySelector(".tv-player .zp-loading")
-      ?.textContent?.includes("1/5"),
+      ?.textContent?.includes("1/3"),
   );
-  assert.equal(starts, 7);
+  assert.equal(starts, 5);
   const toggle = page.getByRole("button", { name: "Controlos do leitor" });
   // A keyboard shortcut: it only appears when it receives focus.
   const pressToggle = async () => {
@@ -238,7 +238,7 @@ try {
   assert.equal(await toggle.getAttribute("aria-expanded"), "true");
   await page.getByRole("button", { name: "Fechar", exact: true }).click();
   await page.clock.fastForward(120000);
-  assert.equal(starts, 7, "close cancels retry");
+  assert.equal(starts, 5, "close cancels retry");
   // A start that never returns must leave the black screen after the watchdog expires.
   const pending = [];
   await page.route(
@@ -256,7 +256,7 @@ try {
   await page.locator(".tv-channel-main").first().click();
   await page.getByText("A ligar ao vídeo…", { exact: true }).waitFor();
   await page.clock.fastForward(20001);
-  await page.getByText("A religar… 1/5", { exact: true }).waitFor();
+  await page.getByText("A religar… 1/3", { exact: true }).waitFor();
   // The controls hid during the wait; moving the pointer brings them back.
   await page.mouse.move(700, 300);
   await page.getByRole("button", { name: "Fechar", exact: true }).click();
@@ -266,7 +266,7 @@ try {
     JSON.stringify({
       screenshots: out,
       searchAcrossModules: true,
-      retries: 5,
+      retries: 3,
       startupWatchdog: true,
       crossListNavigation: true,
       manualRestart: true,

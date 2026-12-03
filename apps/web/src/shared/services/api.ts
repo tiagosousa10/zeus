@@ -3,6 +3,8 @@ export class ApiError extends Error {
     message: string,
     public status: number,
     public code?: string,
+    /** Seconds the server asks to wait before trying again. */
+    public retryAfter?: number,
   ) {
     super(message);
   }
@@ -34,6 +36,7 @@ export async function api<T = any>(
         body?.message || body?.error || "Não foi possível concluir o pedido.",
         response.status,
         body?.code,
+        typeof body?.retryAfter === "number" ? body.retryAfter : undefined,
       );
     return body as T;
   } finally {

@@ -155,6 +155,11 @@ test("phase F: sources, OpenSubtitles and downloads", async (t) => {
   assert.equal((await a("/state", { iptv: lists }, "PATCH")).status, 200);
 
   await t.test("the same content is found in the other lists", async () => {
+    // A list never opened is not downloaded just to look for alternatives.
+    const cold = await a("/iptv/lists/l1/live/101/sources");
+    assert.deepEqual(cold.body, []);
+    assert.equal((await a("/iptv/lists/l2")).status, 200);
+    assert.equal((await a("/iptv/lists/l2/series/903")).status, 200);
     const live = await a("/iptv/lists/l1/live/101/sources");
     assert.equal(live.status, 200, live.text);
     assert.deepEqual(live.body, [

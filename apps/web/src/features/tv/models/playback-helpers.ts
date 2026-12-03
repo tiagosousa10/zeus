@@ -6,6 +6,9 @@ export interface PlaybackSession {
   compatibilityAvailable?: boolean;
   compatible?: boolean;
 }
+/** Pause after the last channel move before a stream opens, so fast zapping opens one. */
+export const ZAP_DELAY = 700;
+
 export const progressKey = (t: {
   section: string;
   id: string;

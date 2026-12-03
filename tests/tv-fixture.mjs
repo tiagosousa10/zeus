@@ -67,6 +67,7 @@ export async function tvFixture(
     compatibilityAvailable = false,
     failedPlay = false,
     limitedPlay = false,
+    pacedPlay = false,
     sources = [],
     multiScreens = 4;
   // Downloads, online subtitles and other sources live in memory too.
@@ -218,6 +219,17 @@ export async function tvFixture(
       starts.push(body);
       const token = `${mode}-${starts.length}`;
       if (body.id === "slow") await new Promise((r) => setTimeout(r, 1500));
+      if (pacedPlay) {
+        pacedPlay = false;
+        return route.fulfill({
+          status: 429,
+          json: {
+            error: "A abrir canais depressa demais. Espera um momento.",
+            code: "rate_limited",
+            retryAfter: 1,
+          },
+        });
+      }
       if (limitedPlay && body.screen !== undefined) {
         limitedPlay = false;
         return route.fulfill({
@@ -577,6 +589,7 @@ export async function tvFixture(
     setMode: (v) => (mode = v),
     setCompatibilityAvailable: (v) => (compatibilityAvailable = v),
     failNextPlay: () => (failedPlay = true),
+    paceNextPlay: () => (pacedPlay = true),
     limitNextScreen: () => (limitedPlay = true),
     setMultiScreens: (v) => (multiScreens = v),
     setSources: (v) => (sources = v),

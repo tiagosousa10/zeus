@@ -17,6 +17,9 @@ const {
   getSeries,
   setClock,
   clearMemoryCache,
+  cachedCatalog,
+  removeListCache,
+  FAILURE_PAUSE,
 } = await import("../src/modules/iptv/services/cache.js");
 const dataDir = config.dataDir;
 
@@ -176,11 +179,18 @@ test("every Xtream list payload must be an array", async () => {
   await assert.rejects(getCatalog("u12", list), UNAVAILABLE);
 });
 test("an empty catalog is an error and is not cached", async () => {
+  let now = 70_000_000;
+  setClock(() => now);
   setProviderFetch(fakeFetch(() => []));
   await assert.rejects(getCatalog("u13", list), UNAVAILABLE);
   const f = fakeFetch(xtreamRoutes);
   setProviderFetch(f);
+  // The empty answer is not kept as the catalog: once the pause ends it is asked again.
+  await assert.rejects(getCatalog("u13", list), UNAVAILABLE);
+  assert.equal(f.calls.length, 0);
+  now += FAILURE_PAUSE + 1;
   assert.equal((await getCatalog("u13", list)).live.items.length, 4);
+  setClock(() => Date.now());
   const m3u = {
     id: "l3",
     name: "M3U",
@@ -233,4 +243,47 @@ test("account is cached for 1 h in memory only", async () => {
   await getAccount("acct-user", list);
   assert.equal(f.calls.length, 2);
   assert.equal(files(), before);
+});
+
+test("after a provider failure the list is left alone for a few minutes", async () => {
+  let now = 50_000_000;
+  setClock(() => now);
+  let calls = 0;
+  setProviderFetch(async () => {
+    calls++;
+    throw new Error("connect ECONNREFUSED");
+  });
+  await assert.rejects(getCatalog("pause", list));
+  const afterFirst = calls;
+  // Further clicks, including a forced refresh, do not reach the provider.
+  await assert.rejects(getCatalog("pause", list));
+  await assert.rejects(getCatalog("pause", list, { force: true }));
+  assert.equal(calls, afterFirst);
+  now += FAILURE_PAUSE + 1;
+  const provider = fakeFetch(xtreamRoutes);
+  setProviderFetch(provider);
+  await getCatalog("pause", list);
+  assert.ok(provider.calls.length > 0, "asked again once the pause ends");
+  // Editing the list clears the pause at once.
+  setProviderFetch(async () => {
+    throw new Error("down");
+  });
+  await assert.rejects(getCatalog("pause", list, { force: true }));
+  await removeListCache("pause", list.id);
+  setProviderFetch(fakeFetch(xtreamRoutes));
+  await getCatalog("pause", list);
+  setClock(() => Date.now());
+});
+
+test("a cached catalog can be read without ever asking the provider", async () => {
+  clearMemoryCache();
+  const provider = fakeFetch(xtreamRoutes);
+  setProviderFetch(provider);
+  assert.equal(await cachedCatalog("peek", list), undefined);
+  assert.equal(provider.calls.length, 0);
+  await getCatalog("peek", list);
+  const before = provider.calls.length;
+  clearMemoryCache();
+  assert.ok(await cachedCatalog("peek", list), "read back from disk");
+  assert.equal(provider.calls.length, before);
 });

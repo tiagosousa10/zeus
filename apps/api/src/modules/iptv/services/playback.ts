@@ -298,6 +298,33 @@ export const stopPlayback = (c: PlaybackRequest) => {
   return json({ stopped: true });
 };
 
+/**
+ * Providers block accounts that open streams too fast, so each list gets a
+ * minimum gap between new playbacks and a ceiling per minute.
+ */
+export const START_GAP = 1_000;
+export const STARTS_PER_MINUTE = 15;
+const recentStarts = new Map<string, number[]>();
+let startClock = () => Date.now();
+export function setStartClock(f?: () => number) {
+  startClock = f ?? (() => Date.now());
+  recentStarts.clear();
+}
+/** Seconds to wait before this list may open another stream, or 0. */
+function startWait(listKey: string): number {
+  const now = startClock();
+  const times = (recentStarts.get(listKey) ?? []).filter(
+    (t) => now - t < 60_000,
+  );
+  recentStarts.set(listKey, times);
+  const last = times.at(-1);
+  if (last !== undefined && now - last < START_GAP)
+    return Math.ceil((START_GAP - (now - last)) / 1000);
+  if (times.length >= STARTS_PER_MINUTE)
+    return Math.ceil((60_000 - (now - times[0])) / 1000);
+  return 0;
+}
+
 const screenLimit = (maxConnections?: number) =>
   Math.min(MAX_SCREENS, maxConnections ?? MAX_SCREENS);
 
@@ -347,6 +374,18 @@ export const startPlayback = async (
       });
     if (starts.get(key) !== generation || c.signal.aborted)
       return json({ error: ENDED }, 409);
+    const listKey = `${userId}:${found.list.id}`;
+    const wait = startWait(listKey);
+    if (wait)
+      return json(
+        {
+          error: "A abrir canais depressa demais. Espera um momento.",
+          code: "rate_limited",
+          retryAfter: wait,
+        },
+        429,
+        { "Retry-After": String(wait) },
+      );
     if (
       screen !== undefined &&
       openSessions(userId, found.list.id, screen) >=
@@ -368,6 +407,7 @@ export const startPlayback = async (
       screen,
     );
     if (compatible) s.compatibility = true;
+    recentStarts.get(listKey)!.push(startClock());
     const { type, path, remux } = compatible
       ? { type: "mp4", path: "remux.mp4", remux: true }
       : playback(upstream);

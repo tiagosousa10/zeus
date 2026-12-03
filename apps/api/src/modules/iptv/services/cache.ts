@@ -30,6 +30,12 @@ type Entry = { value: unknown; expires: number };
 type MemoryEntry = Entry & { userId: string; listId: string };
 const memory = new BoundedCache<MemoryEntry>(128, 64 * 1024 * 1024);
 const inFlight = new Map<string, Promise<unknown>>();
+/** After the provider fails, it is left alone for a while instead of asked again on every click. */
+export const FAILURE_PAUSE = 3 * 60_000;
+const failures = new Map<
+  string,
+  { error: unknown; until: number; userId: string; listId: string }
+>();
 const activeLoads = new Set<{
   userId: string;
   listId: string;
@@ -57,6 +63,10 @@ export async function removeListCache(
 ): Promise<void> {
   for (const load of activeLoads)
     if (load.userId === userId && load.listId === listId) load.cancelled = true;
+  // A changed or removed list may be asked again at once.
+  for (const [key, failure] of failures)
+    if (failure.userId === userId && failure.listId === listId)
+      failures.delete(key);
   memory.deleteWhere(
     (entry) => entry.userId === userId && entry.listId === listId,
   );
@@ -87,6 +97,7 @@ export function setClock(f: () => number): void {
 }
 export function clearMemoryCache(): void {
   memory.clear();
+  failures.clear();
 }
 
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
@@ -135,8 +146,24 @@ async function cached<T>(
         return hit.value as T;
       }
     }
+    // A copy still valid on disk is served even during a pause after a failure.
+    const failed = failures.get(key);
+    if (failed && failed.until > clock()) throw failed.error;
     const now = clock();
-    const value = await load(now);
+    let value: T;
+    try {
+      value = await load(now);
+    } catch (error) {
+      if (!activity.cancelled)
+        failures.set(key, {
+          error,
+          until: clock() + FAILURE_PAUSE,
+          userId,
+          listId,
+        });
+      throw error;
+    }
+    failures.delete(key);
     const entry = { value, expires: now + ttl };
     if (!activity.cancelled) {
       remember(key, entry, userId, listId);
@@ -153,6 +180,37 @@ async function cached<T>(
   inFlight.set(key, promise);
   return promise;
 }
+
+/** A value already in memory or on disk; never asks the provider. */
+async function peek<T>(
+  userId: string,
+  listId: string,
+  key: string,
+): Promise<T | undefined> {
+  const hit = memory.get(key, clock());
+  if (hit) return hit.value as T;
+  try {
+    const ciphertext = await diskCache.read(userId, listId, key);
+    const entry = ciphertext ? (decrypt(ciphertext) as Entry) : undefined;
+    if (entry && entry.expires > clock()) {
+      remember(key, entry, userId, listId);
+      return entry.value as T;
+    }
+  } catch {
+    /* A missing or unreadable copy just means "not cached". */
+  }
+  return undefined;
+}
+
+export const cachedCatalog = (userId: string, list: IPTVList) =>
+  peek<TVCatalog>(userId, list.id, listKey(userId, list));
+
+export const cachedSeries = (userId: string, list: IPTVList, id: string) =>
+  peek<TVSeriesDetail>(
+    userId,
+    list.id,
+    sha256(`${listKey(userId, list)}:series:${id}`),
+  );
 
 export function getCatalog(
   userId: string,

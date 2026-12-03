@@ -14,7 +14,7 @@ import { createPortal } from "react-dom";
 import type Hls from "hls.js";
 import { useTV } from "../hooks/state";
 import { Modal, hasOpenModal, lockDocumentScroll } from "../components/ui";
-import { tvAPI } from "../services/data";
+import { ApiError, tvAPI } from "../services/data";
 import type { Source, TVChannel } from "../models/types";
 import { PlayerSources } from "../components/PlayerSources";
 import { DOWNLOADS_KEY } from "../hooks/useDownloads";
@@ -22,6 +22,7 @@ import type { Downloads } from "../models/types";
 import {
   playbackDuration,
   playbackPosition,
+  ZAP_DELAY,
   progressKey,
   searchableTitle,
   serializeStart,
@@ -87,7 +88,7 @@ export default function Playback() {
   );
 }
 /** Automatic switches to another list before giving up on a title. */
-const MAX_SWITCHES = 4;
+const MAX_SWITCHES = 2;
 const NOTE_MS = 6000;
 
 function PlaybackView({
@@ -178,6 +179,7 @@ function PlaybackView({
     [retrying, setRetrying] = useState(0),
     [channelsOpen, setChannelsOpen] = useState(false),
     [sourcesOpen, setSourcesOpen] = useState(false),
+    [zapping, setZapping] = useState(""),
     [switchNote, setSwitchNote] = useState(() =>
       target.failover?.count && target.source
         ? `Falhou na lista anterior · a tentar na lista ${target.source.listName} (${target.failover.count} de ${MAX_SWITCHES})`
@@ -346,6 +348,7 @@ function PlaybackView({
     const startController = new AbortController();
     requestLifetime.current = startController;
     let watchdog: ReturnType<typeof setTimeout>;
+    let paced: ReturnType<typeof setTimeout> | undefined;
     let failed = false;
     const fail = () => {
       if (disposed || failed) return;
@@ -384,7 +387,7 @@ function PlaybackView({
           if (!switched && !disposed)
             setError(
               isLive
-                ? "O canal não respondeu após cinco novas tentativas. Escolhe outro canal ou tenta novamente."
+                ? `O canal não respondeu após ${recovery.attempts} novas tentativas. Escolhe outro canal ou tenta novamente.`
                 : "Não foi possível reproduzir. Tenta de novo.",
             );
         });
@@ -545,8 +548,18 @@ function PlaybackView({
           setNeedsStart(true);
         }
       });
-    }).catch(() => {
-      if (!disposed) fail();
+    }).catch((e: unknown) => {
+      if (disposed || failed) return;
+      // The server is pacing new streams to protect the provider: wait, without spending a retry.
+      if (e instanceof ApiError && e.code === "rate_limited") {
+        clearTimeout(watchdog);
+        paced = setTimeout(
+          () => setAttempt((x) => x + 1),
+          (e.retryAfter ?? 1) * 1000,
+        );
+        return;
+      }
+      fail();
     });
     const interval = setInterval(() => saveRef.current(), 10000);
     const leavePage = () => {
@@ -559,6 +572,7 @@ function PlaybackView({
       disposed = true;
       startController.abort();
       clearInterval(interval);
+      clearTimeout(paced);
       clearTimeout(watchdog);
       v.removeEventListener("waiting", waiting);
       v.removeEventListener("playing", playing);
@@ -597,14 +611,38 @@ function PlaybackView({
       title: channel.name,
       categoryId: channel.categoryId,
     });
+  // Channel changes wait for the keys to settle, so holding ↑/↓ opens one stream, not many.
+  const zap = useRef<{ delta: number; timer?: ReturnType<typeof setTimeout> }>({
+    delta: 0,
+  });
+  useEffect(() => () => clearTimeout(zap.current.timer), []);
+  const queueChange = (delta: number) => {
+    const z = zap.current;
+    z.delta += delta;
+    const items = dock.data?.items ?? [];
+    const at = items.findIndex((c) => c.id === target.id) + z.delta;
+    setZapping(items[at]?.name ?? (z.delta > 0 ? `+${z.delta}` : `${z.delta}`));
+    clearTimeout(z.timer);
+    z.timer = setTimeout(() => {
+      const total = z.delta;
+      z.delta = 0;
+      setZapping("");
+      if (total) void change(total);
+    }, ZAP_DELAY);
+  };
   const change = async (delta: number) => {
     const current = dock.data;
     if (!current) return;
     let channels = current.items;
     let index = channels.findIndex((c) => c.id === target.id) + delta;
     if (index < 0 || index >= channels.length) {
-      const pages = Math.ceil(current.total / 48);
-      const nextPage = (current.page + delta + pages) % pages;
+      // Several presses can cross a page: work from the absolute position, wrapping around.
+      const total = Math.max(1, current.total);
+      const at = channels.findIndex((c) => c.id === target.id);
+      const position =
+        (((current.page * 48 + Math.max(0, at) + delta) % total) + total) %
+        total;
+      const nextPage = Math.floor(position / 48);
       try {
         const adjacent = await tvAPI.page<TVChannel>(
           listId,
@@ -617,7 +655,7 @@ function PlaybackView({
         // This view may have been replaced while fetching the adjacent page.
         if (!video.current) return;
         channels = adjacent.items;
-        index = delta > 0 ? 0 : channels.length - 1;
+        index = Math.min(position % 48, channels.length - 1);
       } catch {
         if (requestLifetime.current?.signal.aborted || !video.current) return;
         setError("Não foi possível mudar de canal. Tenta de novo.");
@@ -779,7 +817,7 @@ function PlaybackView({
     keysEnabled: () => !mini && !hasOpenModal(),
     seekTo: seek,
     timeline: isLive ? undefined : { current: position, duration },
-    onChannel: (delta) => void change(delta),
+    onChannel: queueChange,
     onDigits: (digit) => setDigits((old) => (old + digit).slice(-4)),
     onChannels: () => setChannelsOpen((open) => !open),
     onBack: () => {
@@ -1020,6 +1058,11 @@ function PlaybackView({
           }
           aside={
             <>
+              {zapping && !digits && (
+                <div className="zp-number" aria-live="polite">
+                  <small>{zapping}</small>
+                </div>
+              )}
               {digits && (
                 <div className="zp-number" aria-live="polite">
                   {digits}

@@ -9,7 +9,8 @@ import { LivePreview } from "../components/LivePreview";
 import { isVirtualFolder, liveFolders } from "../models/folders";
 import { toggleHiddenItem } from "../models/helpers";
 import type { TVChannel } from "../models/types";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { ZAP_DELAY } from "../models/playback-helpers";
 import "../styles/live-layout.css";
 export default function Live() {
   const tv = useTV();
@@ -19,6 +20,13 @@ export default function Live() {
   const category = categories.find((c) => c.id === tv.categoryId);
   const portals = categories.filter((c) => !isVirtualFolder(c.id));
   const [selected, setSelected] = useState<TVChannel | null>(null);
+  // Moving through channels only previews the one the member stops on.
+  const previewTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(previewTimer.current), []);
+  // Opening the full player cancels a preview still waiting to start.
+  useEffect(() => {
+    if (tv.target && !tv.target.inline) clearTimeout(previewTimer.current);
+  }, [tv.target]);
   const preview =
     workspace &&
     category &&
@@ -116,12 +124,17 @@ export default function Live() {
                     selected: selected?.id,
                     onSelect: (channel: TVChannel) => {
                       setSelected(channel);
-                      tv.preview({
-                        section: "live",
-                        id: channel.id,
-                        title: channel.name,
-                        categoryId: channel.categoryId,
-                      });
+                      clearTimeout(previewTimer.current);
+                      previewTimer.current = setTimeout(
+                        () =>
+                          tv.preview({
+                            section: "live",
+                            id: channel.id,
+                            title: channel.name,
+                            categoryId: channel.categoryId,
+                          }),
+                        ZAP_DELAY,
+                      );
                     },
                   }
                 : {})}
