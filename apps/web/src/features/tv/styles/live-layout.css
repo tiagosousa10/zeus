@@ -19,125 +19,8 @@
   color: #8d9ba3;
   font-size: 13px;
 }
-.tv-live-heading-controls {
-  display: flex;
-  align-items: center;
-  gap: 28px;
-  flex-shrink: 0;
-}
-.tv-live-heading-controls > .tv-outline {
-  font-size: clamp(50px, 6vw, 90px);
-  opacity: 0.65;
-}
-.tv-live-heading--category h1 {
-  margin: 16px 0 0;
-}
-.tv-view-control {
-  display: inline-flex;
-  align-items: center;
-  padding: 5px;
-  gap: 4px;
-  border: 1px solid #c0f5ee22;
-  border-radius: 17px;
-  background: linear-gradient(135deg, #ffffff09, #070c10aa);
-  box-shadow:
-    inset 0 1px #ffffff0b,
-    0 8px 30px #0002;
-  backdrop-filter: blur(18px);
-}
-.tv-app .tv-view-control button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 40px;
-  padding: 9px 13px;
-  border: 1px solid transparent;
-  border-radius: 12px;
-  background: transparent;
-  color: #93a3aa;
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-  transition:
-    background 0.2s,
-    color 0.2s,
-    box-shadow 0.2s;
-}
-.tv-view-control svg {
-  width: 17px;
-  height: 17px;
-  flex-shrink: 0;
-}
-.tv-app .tv-view-control button:hover {
-  background: #ffffff0c;
-  color: #effffa;
-}
-.tv-app .tv-view-control button[aria-pressed="true"] {
-  color: #123b3d;
-  border-color: #d6fff46b;
-  background: linear-gradient(120deg, #b5f1e5, #81dae3);
-  box-shadow:
-    0 2px 12px #87e0df1a,
-    inset 0 1px #fff6;
-}
-.tv-view-control button:focus-visible {
-  outline: 2px solid #c6fff2;
-  outline-offset: 3px;
-}
 .tv-live-results {
   min-width: 0;
-}
-
-/* Portal directory: the colour of each destination becomes a quiet accent. */
-.tv-portals.tv-portals--list {
-  grid-template-columns: 1fr;
-  gap: 8px;
-}
-.tv-app .tv-portals--list .tv-portal {
-  display: grid;
-  grid-template-columns: 105px 38px minmax(0, 1fr) 80px 116px;
-  align-items: center;
-  gap: 22px;
-  min-height: 82px;
-  padding: 16px 24px;
-  border-radius: 16px;
-  background: linear-gradient(
-    100deg,
-    rgba(var(--aurora-a), 0.3),
-    #0f1519 28%,
-    rgba(var(--aurora-b), 0.1)
-  );
-  transition:
-    border-color 0.2s,
-    background 0.2s;
-}
-.tv-portals--list .tv-portal:hover {
-  border-color: #83e4dd80;
-}
-.tv-portals--list .tv-portal .tv-eyebrow {
-  padding: 0;
-  font-size: 9px;
-  letter-spacing: 0.12em;
-}
-.tv-portals--list .tv-category-emblem {
-  position: static;
-  font-size: 26px;
-}
-.tv-portals--list .tv-portal h2 {
-  margin: 0;
-  font-size: 21px;
-  overflow-wrap: anywhere;
-}
-.tv-portals--list .tv-portal .tv-outline {
-  margin: 0;
-  font-size: 30px;
-  text-align: right;
-}
-.tv-portals--list .tv-portal small {
-  color: #a6b6bb;
-  text-align: right;
-  font-size: 11px;
 }
 
 /* A compact channel keeps its play target distinct from the favourite action. */
@@ -512,12 +395,6 @@
   padding-left: 24px;
 }
 @media (max-width: 1150px) {
-  .tv-live-heading-controls {
-    gap: 18px;
-  }
-  .tv-live-heading-controls > .tv-outline {
-    display: none;
-  }
   .tv-workspace {
     grid-template-columns: 220px minmax(0, 1fr);
   }
@@ -540,55 +417,11 @@
     flex-wrap: wrap;
     gap: 18px;
   }
-  .tv-live-heading-controls {
-    width: 100%;
-  }
-  .tv-view-control {
-    width: 100%;
-  }
-  .tv-app .tv-view-control button {
-    flex: 1;
-    padding: 10px 8px;
-    font-size: 11px;
-    min-height: 44px;
-  }
   .tv-live-heading h2 {
     font-size: 23px;
   }
-  .tv-live-heading--category h1 {
-    font-size: clamp(36px, 9vw, 60px);
-    overflow-wrap: anywhere;
-  }
   .tv-live--workspace .tv-live-heading h1 {
     font-size: 40px;
-  }
-  .tv-app .tv-portals--list .tv-portal {
-    grid-template-columns: 30px minmax(0, 1fr) 52px;
-    column-gap: 14px;
-    row-gap: 7px;
-    min-height: 82px;
-    padding: 16px;
-  }
-  .tv-portals--list .tv-portal .tv-eyebrow {
-    display: none;
-  }
-  .tv-portals--list .tv-category-emblem {
-    grid-column: 1;
-    grid-row: 1 / 3;
-  }
-  .tv-portals--list .tv-portal h2 {
-    grid-column: 2;
-    font-size: 17px;
-  }
-  .tv-portals--list .tv-portal .tv-outline {
-    grid-column: 3;
-    grid-row: 1 / 3;
-    font-size: 27px;
-  }
-  .tv-portals--list .tv-portal small {
-    grid-column: 2;
-    text-align: left;
-    font-size: 10px;
   }
   .tv-workspace {
     grid-template-columns: minmax(0, 1fr);
@@ -686,10 +519,6 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .tv-app .tv-view-control button,
-  .tv-app .tv-portals--list .tv-portal {
-    transition: none;
-  }
   .tv-channel--row:hover,
   .tv-channel--row:focus-within {
     transform: none;
@@ -937,9 +766,19 @@
   height: 100%;
   background: #7de3f0;
 }
-@media (max-width: 1150px) {
+@media (min-width: 761px) and (max-width: 1150px) {
   .tv-workspace--preview {
     grid-template-columns: 220px minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  .tv-workspace--preview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 1150px) {
+  .tv-preview--idle {
+    display: none;
   }
   .tv-workspace--preview .tv-preview {
     grid-column: 1 / -1;
@@ -955,4 +794,71 @@
 }
 .tv-channel--row .tv-hide {
   right: 56px;
+}
+
+/* Workspace with preview: channel rows at the portal list's scale, so the player gets half the room. */
+@media (min-width: 1151px) {
+  .tv-workspace--preview {
+    grid-template-columns: 250px minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .tv-workspace--preview .tv-grid--list {
+    gap: 5px;
+  }
+  .tv-workspace--preview .tv-channel--row,
+  .tv-app .tv-workspace--preview .tv-channel--row .tv-channel-main {
+    border-radius: 12px;
+  }
+  .tv-app .tv-workspace--preview .tv-channel--row .tv-channel-main {
+    grid-template-columns: 32px minmax(0, 1fr) 30px;
+    grid-template-rows: auto auto;
+    column-gap: 11px;
+    row-gap: 2px;
+    min-height: 58px;
+    padding: 8px 80px 8px 30px;
+  }
+  .tv-workspace--preview .tv-channel--row .tv-logo {
+    grid-row: 1 / 3;
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    font-size: 10px;
+  }
+  .tv-workspace--preview .tv-channel--row .tv-channel-main strong {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: end;
+    font-size: 13px;
+  }
+  .tv-workspace--preview
+    .tv-channel--row
+    .tv-channel-main
+    > .tv-channel-programme {
+    grid-column: 2;
+    grid-row: 2;
+    align-self: start;
+    color: #a3b2b8;
+    font-size: 11px;
+  }
+  .tv-workspace--preview .tv-channel--row .tv-channel-next {
+    display: none;
+  }
+  .tv-workspace--preview .tv-channel--row .tv-ring {
+    grid-column: 3;
+    grid-row: 1 / 3;
+    width: 30px;
+    height: 30px;
+    font-size: 8px;
+  }
+  .tv-workspace--preview .tv-channel--row .tv-favorite {
+    right: 10px;
+    width: 30px;
+    height: 30px;
+    font-size: 17px;
+  }
+  .tv-workspace--preview .tv-channel--row .tv-hide {
+    right: 44px;
+  }
+  .tv-workspace--preview .tv-channel--row .tv-channel-number {
+    left: 8px;
+  }
 }

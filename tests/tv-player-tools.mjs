@@ -37,7 +37,7 @@ try {
     });
     const fixture = await tvFixture(page);
     await page.goto("http://127.0.0.1:5194/tv#section=live&category=pt");
-    await page.locator(".tv-channel-main").first().click();
+    await page.locator(".tv-channel-main").first().dblclick();
     await expect(page.locator(".tv-player")).toBeVisible();
     await page.getByRole("button", { name: "Controlos do leitor" }).focus();
     await expect(page.getByRole("button", { name: /Pausa/ })).toHaveCount(0);

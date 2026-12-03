@@ -196,9 +196,7 @@ export function ChannelCard({
   onOpen,
   selected = false,
   number,
-  layout = "card",
 }: {
-  layout?: "card" | "row";
   channel: TVChannel;
   now?: Programme;
   next?: Programme;
@@ -220,9 +218,7 @@ export function ChannelCard({
   return (
     <article
       className={
-        "tv-channel" +
-        (layout === "row" ? " tv-channel--row" : "") +
-        (selected ? " is-selected" : "")
+        "tv-channel tv-channel--row" + (selected ? " is-selected" : "")
       }
     >
       <button

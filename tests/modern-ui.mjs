@@ -51,7 +51,7 @@ try {
     window.dispatchEvent(new CustomEvent("zeus:request", { detail: 1 })),
   );
   releaseSummary();
-  await page.locator(".tv-portal").first().waitFor();
+  await page.locator(".tv-workspace-portals button").first().waitFor();
   await expect(page.locator(".zeus-activity")).toBeVisible();
   await expect(page.locator(".zeus-loader:visible")).toHaveCount(1);
   await page.evaluate(() =>
@@ -69,7 +69,9 @@ try {
   );
   assert.equal(await page.locator(".search-module.tv").count(), 60);
   await page.screenshot({ path: out + "/search-tv.png" });
-  await page.getByRole("searchbox").fill("Mr Robot");
+  await page
+    .getByRole("searchbox", { name: "Pesquisar em Cinema e TV" })
+    .fill("Mr Robot");
   await page
     .locator(".universal-results a")
     .filter({ hasText: "Mr. Robot" })
@@ -84,7 +86,9 @@ try {
   await page.keyboard.press("Escape");
   assert.equal(await page.getByRole("dialog").count(), 0);
   await page.keyboard.press("Meta+k");
-  await page.getByRole("searchbox").fill("Canal 49999");
+  await page
+    .getByRole("searchbox", { name: "Pesquisar em Cinema e TV" })
+    .fill("Canal 49999");
   await page
     .locator(".universal-results a")
     .filter({ hasText: "Viagem" })
@@ -253,7 +257,7 @@ try {
         });
       }),
   );
-  await page.locator(".tv-channel-main").first().click();
+  await page.locator(".tv-channel-main").first().dblclick();
   await page.getByText("A ligar ao vídeo…", { exact: true }).waitFor();
   await page.clock.fastForward(20001);
   await page.getByText("A religar… 1/3", { exact: true }).waitFor();

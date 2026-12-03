@@ -1,10 +1,8 @@
 import { useTV } from "../hooks/state";
-import { useLiveLayout } from "../hooks/useLiveLayout";
-import { EmptyState, Outline } from "../components/ui";
+import { EmptyState } from "../components/ui";
 import { PortalCard, countryStyle } from "../components/PortalCard";
 import { PortalNavigation } from "../components/PortalNavigation";
 import { LiveChannels } from "../components/LiveChannels";
-import { ViewSwitcher } from "../components/ViewSwitcher";
 import { LivePreview } from "../components/LivePreview";
 import { isVirtualFolder, liveFolders } from "../models/folders";
 import { toggleHiddenItem } from "../models/helpers";
@@ -14,8 +12,6 @@ import { ZAP_DELAY } from "../models/playback-helpers";
 import "../styles/live-layout.css";
 export default function Live() {
   const tv = useTV();
-  const [layout, setLayout] = useLiveLayout();
-  const workspace = layout === "workspace";
   const categories = liveFolders(tv.summary, tv.prefs);
   const category = categories.find((c) => c.id === tv.categoryId);
   const portals = categories.filter((c) => !isVirtualFolder(c.id));
@@ -28,118 +24,62 @@ export default function Live() {
     if (tv.target && !tv.target.inline) clearTimeout(previewTimer.current);
   }, [tv.target]);
   const preview =
-    workspace &&
-    category &&
-    selected &&
-    !tv.prefs.hiddenItems.live.includes(selected.id)
+    category && selected && !tv.prefs.hiddenItems.live.includes(selected.id)
       ? selected
       : null;
   const total = tv.summary?.sections.live?.total || 0;
   return (
     <section
       style={countryStyle(category?.country)}
-      className={"tv-live" + (workspace ? " tv-live--workspace" : "")}
-      data-layout={layout}
+      className="tv-live tv-live--workspace"
     >
       <div className="tv-aurora" />
-      {!category && !workspace && (
-        <div className="tv-hero">
-          <img src="/art/img/zeus-6.webp" alt="" />
-          <div>
-            <span className="tv-eyebrow">OS TEUS PORTAIS · EM DIRECTO</span>
-            <h1>
-              O mundo.
-              <br />À tua porta.
-            </h1>
-            <p>
-              {total.toLocaleString("pt-PT")} canais · {portals.length} pastas
-            </p>
-            <button onClick={tv.openFolders}>Gerir pastas</button>
-          </div>
-        </div>
-      )}
-      <div
-        className={
-          "tv-live-heading" +
-          (category && !workspace ? " tv-live-heading--category" : "")
-        }
-      >
+      <div className="tv-live-heading">
         <div className="tv-live-heading-copy">
-          {workspace ? (
-            <>
-              <span className="tv-eyebrow">
-                <i className="tv-on-air" /> TV · WORKSPACE
-              </span>
-              <h1>
-                O teu espaço<span className="tv-heading-dot">.</span>
-              </h1>
-              <p>{portals.length} portais. Um mundo para descobrir.</p>
-            </>
-          ) : category ? (
-            <>
-              <button className="tv-back" onClick={() => tv.setCategory()}>
-                ← Portais
-              </button>
-              <h1>{category.name}</h1>
-            </>
-          ) : (
-            <>
-              <h2>Escolhe o teu portal</h2>
-              <p>As pastas da tua lista, à tua maneira.</p>
-            </>
-          )}
-        </div>
-        <div className="tv-live-heading-controls">
-          {category && !workspace && <Outline>{category.count}</Outline>}
-          <ViewSwitcher value={layout} onChange={setLayout} />
+          <span className="tv-eyebrow">
+            <i className="tv-on-air" /> TV · WORKSPACE
+          </span>
+          <h1>
+            O teu espaço<span className="tv-heading-dot">.</span>
+          </h1>
+          <p>{portals.length} portais. Um mundo para descobrir.</p>
         </div>
       </div>
       <div
-        className={
-          workspace
-            ? "tv-workspace" + (preview ? " tv-workspace--preview" : "")
-            : "tv-live-content"
-        }
+        className={"tv-workspace" + (category ? " tv-workspace--preview" : "")}
       >
-        {workspace && (
-          <PortalNavigation
-            key="navigation"
-            categories={categories}
-            selected={category?.id}
-            onSelect={(id) => {
-              setSelected(null);
-              tv.setCategory(id);
-            }}
-            onManage={tv.openFolders}
-          />
-        )}
+        <PortalNavigation
+          key="navigation"
+          categories={categories}
+          selected={category?.id}
+          onSelect={(id) => {
+            setSelected(null);
+            tv.setCategory(id);
+          }}
+          onManage={tv.openFolders}
+        />
         <div key="content" className="tv-live-results">
           {category ? (
             <LiveChannels
               key={`${tv.listId}:${category.id}`}
               category={category}
-              layout={layout}
-              {...(workspace
-                ? {
-                    selected: selected?.id,
-                    onSelect: (channel: TVChannel) => {
-                      setSelected(channel);
-                      clearTimeout(previewTimer.current);
-                      previewTimer.current = setTimeout(
-                        () =>
-                          tv.preview({
-                            section: "live",
-                            id: channel.id,
-                            title: channel.name,
-                            categoryId: channel.categoryId,
-                          }),
-                        ZAP_DELAY,
-                      );
-                    },
-                  }
-                : {})}
+              selected={selected?.id}
+              onSelect={(channel) => {
+                setSelected(channel);
+                clearTimeout(previewTimer.current);
+                previewTimer.current = setTimeout(
+                  () =>
+                    tv.preview({
+                      section: "live",
+                      id: channel.id,
+                      title: channel.name,
+                      categoryId: channel.categoryId,
+                    }),
+                  ZAP_DELAY,
+                );
+              }}
             />
-          ) : workspace && portals.length ? (
+          ) : portals.length ? (
             <div className="tv-workspace-welcome">
               <div className="tv-workspace-art">
                 <img src="/art/img/zeus-6.webp" alt="" />
@@ -179,11 +119,7 @@ export default function Live() {
             </div>
           ) : (
             <>
-              <div
-                className={
-                  "tv-portals" + (layout === "list" ? " tv-portals--list" : "")
-                }
-              >
+              <div className="tv-portals">
                 {categories.map((portal, index) => (
                   <PortalCard
                     key={portal.id}
@@ -204,7 +140,7 @@ export default function Live() {
             </>
           )}
         </div>
-        {preview && (
+        {preview ? (
           <LivePreview
             key={preview.id}
             channel={preview}
@@ -215,6 +151,19 @@ export default function Live() {
                 .catch(() => {});
             }}
           />
+        ) : (
+          category && (
+            <aside
+              className="tv-preview tv-preview--idle"
+              aria-label="Pré-visualização"
+            >
+              <div className="tv-preview-screen">
+                <p className="tv-preview-start">
+                  <span>Escolhe um canal para o ver aqui</span>
+                </p>
+              </div>
+            </aside>
+          )
         )}
       </div>
     </section>

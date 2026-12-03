@@ -101,13 +101,13 @@ try {
       ref.setViewportSize({ width, height: 900 }),
     ]);
     await app.goto("http://127.0.0.1:5181/tv");
-    await app.locator(".tv-portal").first().waitFor();
+    await app.locator(".tv-workspace-portals button").first().waitFor();
     await settleTV(app);
     const appearance = await app.evaluate(() => ({
       background: getComputedStyle(document.querySelector(".tv-app"))
         .backgroundColor,
       width: document.documentElement.scrollWidth,
-      portals: document.querySelectorAll(".tv-portal").length,
+      portals: document.querySelectorAll(".tv-workspace-portals button").length,
     }));
     assert.equal(appearance.width, width, "TV viewport has no overflow");
     assert.equal(
