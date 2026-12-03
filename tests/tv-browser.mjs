@@ -216,7 +216,8 @@ try {
         await page
           .getByRole("heading", { name: "Guia", exact: true })
           .waitFor();
-      if (name === "portal") await page.locator(".tv-portal").first().waitFor();
+      if (name === "portal")
+        await page.locator(".tv-workspace-portals button").first().waitFor();
       if (name === "series" || name === "movies") {
         await page.locator(".tv-bento").waitFor();
         assert.ok((await page.locator(".tv-poster").count()) > 0);
@@ -375,7 +376,10 @@ try {
   await page
     .getByRole("combobox", { name: "Lista IPTV ativa" })
     .selectOption("other");
-  await page.locator(".tv-portal").filter({ hasText: "Portugal" }).click();
+  await page
+    .locator(".tv-workspace-portals button")
+    .filter({ hasText: "Portugal" })
+    .click();
   await page
     .locator(".tv-channel")
     .filter({ hasText: "Viagem Canal 0" })
@@ -394,7 +398,10 @@ try {
   await page
     .getByRole("combobox", { name: "Lista IPTV ativa" })
     .selectOption("fixture");
-  await page.locator(".tv-portal").filter({ hasText: "Portugal" }).click();
+  await page
+    .locator(".tv-workspace-portals button")
+    .filter({ hasText: "Portugal" })
+    .click();
   await page.locator(".tv-channel").first().waitFor();
   console.log("Integration favorites");
   const star = page.locator(".tv-favorite").first();

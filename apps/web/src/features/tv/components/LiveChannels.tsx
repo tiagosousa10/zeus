@@ -3,7 +3,6 @@ import { useQuery } from "@tanstack/react-query";
 import { useTV } from "../hooks/state";
 import { tvAPI, tvKeys } from "../services/data";
 import type { CategoryView, TVChannel } from "../models/types";
-import type { LiveLayout } from "../models/live-layout";
 import { ChannelCard, EmptyState, Skeleton } from "./ui";
 import { toggleFavorite, toggleHiddenItem } from "../models/helpers";
 import {
@@ -19,12 +18,10 @@ const SORT_NAMES: Record<LiveSort, string> = {
 };
 export function LiveChannels({
   category,
-  layout,
   selected,
   onSelect,
 }: {
   category: CategoryView;
-  layout: LiveLayout;
   /** Workspace: the first click selects (preview), the second plays. */
   selected?: string;
   onSelect?: (channel: TVChannel) => void;
@@ -70,15 +67,13 @@ export function LiveChannels({
     tags = query.data?.tags || [...new Set(items.flatMap((c) => c.tags))];
   return (
     <>
-      {layout === "workspace" && (
-        <div className="tv-workspace-category">
-          <div>
-            <span className="tv-eyebrow">AGORA EM DIRETO</span>
-            <h2>{category.name}</h2>
-          </div>
-          <span>{query.data?.total ?? category.count} canais</span>
+      <div className="tv-workspace-category">
+        <div>
+          <span className="tv-eyebrow">AGORA EM DIRETO</span>
+          <h2>{category.name}</h2>
         </div>
-      )}
+        <span>{query.data?.total ?? category.count} canais</span>
+      </div>
       <div className="tv-toolbar">
         <button onClick={() => tv.openSearch(true)}>
           ⌕ Procurar em {category.name}
@@ -129,7 +124,7 @@ export function LiveChannels({
         />
       ) : items.length ? (
         <div
-          className={"tv-grid" + (layout === "cards" ? "" : " tv-grid--list")}
+          className="tv-grid tv-grid--list"
           data-tv-arrow-grid
           onKeyDown={(e) => {
             if (
@@ -180,7 +175,6 @@ export function LiveChannels({
                 key={channel.id}
                 channel={channel}
                 number={channel.number ?? page * 48 + index + 1}
-                layout={layout === "cards" ? "card" : "row"}
                 {...epg.data?.[channel.id]}
                 favorite={tv.prefs.favorites.live.includes(channel.id)}
                 selected={selected === channel.id}

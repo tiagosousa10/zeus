@@ -67,9 +67,6 @@ try {
     reducedMotion: "reduce",
   });
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.addInitScript(() =>
-    localStorage.setItem("zeus-tv-live-layout", "workspace"),
-  );
   const fixture = await tvFixture(page, { media: serveMedia });
   await page.goto("http://127.0.0.1:5203/tv#section=live&category=pt");
   const cards = page.locator(".tv-channel-main");
