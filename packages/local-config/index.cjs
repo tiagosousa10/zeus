@@ -7,15 +7,22 @@ const {
 const { join } = require("node:path");
 const { homedir } = require("node:os");
 const { randomBytes } = require("node:crypto");
+const installedDataDir = () =>
+  join(
+    process.platform === "darwin"
+      ? join(homedir(), "Library", "Application Support")
+      : process.env.XDG_DATA_HOME || join(homedir(), ".local", "share"),
+    "Zeus",
+  );
+// Each checkout develops against its own data, so a newer schema never reaches the installed app.
+const developmentDataDir = (root = join(__dirname, "..", "..")) =>
+  join(root, ".zeus", "dev-data");
 function ensureLocalConfig() {
   const dir =
     process.env.ZEUS_DATA_DIR ||
-    join(
-      process.platform === "darwin"
-        ? join(homedir(), "Library", "Application Support")
-        : process.env.XDG_DATA_HOME || join(homedir(), ".local", "share"),
-      "Zeus",
-    );
+    (process.env.ZEUS_DEVELOPMENT === "1"
+      ? developmentDataDir()
+      : installedDataDir());
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   for (const [env, name] of [
     ["BETTER_AUTH_SECRET", "auth-secret"],
@@ -49,4 +56,4 @@ function ensureLocalConfig() {
   process.env.ZEUS_DATA_DIR = dir;
   return dir;
 }
-module.exports = { ensureLocalConfig };
+module.exports = { ensureLocalConfig, installedDataDir, developmentDataDir };
