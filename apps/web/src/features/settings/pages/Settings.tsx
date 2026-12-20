@@ -469,7 +469,7 @@ export default function Settings() {
           control: (
             <Switch
               label="Pré-visualizações ao passar o rato"
-              on={prefs.previews === true}
+              on={prefs.previews !== false}
               onChange={(previews) => void save({ previews })}
             />
           ),
