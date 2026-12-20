@@ -16,7 +16,11 @@ import {
   UpNext,
 } from "../../../shared/player/PlayerChrome";
 import { Icon } from "../../../shared/player/icons";
-import { playerSettings } from "../../../shared/player/models";
+import {
+  episodeLabel,
+  languageName,
+  playerSettings,
+} from "../../../shared/player/models";
 import { usePlayer } from "../../../shared/player/usePlayer";
 import { useTracks, type Track } from "../../../shared/player/useTracks";
 import "../styles/cinema.css";
@@ -134,6 +138,9 @@ export default function Player() {
     [meta.data?.videos],
   );
   const nextEpisode = availableNextEpisode(episodes, season, episode);
+  const currentEpisode = episodes.find((item) => item.id === videoId);
+  const episodeName = (item?: { name?: string; title?: string }) =>
+    item?.name || item?.title;
   const nextParams = nextEpisode
     ? new URLSearchParams({
         id,
@@ -156,9 +163,10 @@ export default function Player() {
       : undefined,
     media: meta.data
       ? {
-          title: season
-            ? `${meta.data.name} · T${season}:E${episode}`
-            : meta.data.name,
+          title:
+            season && episode
+              ? `${meta.data.name} · ${episodeLabel(season, episode)}`
+              : meta.data.name,
           artwork: meta.data.poster,
         }
       : undefined,
@@ -231,8 +239,8 @@ export default function Player() {
         video={video}
         title={meta.data?.name ?? "Leitor"}
         subtitle={
-          season
-            ? `T${season} · E${episode}`
+          season && episode
+            ? episodeLabel(season, episode, episodeName(currentEpisode))
             : [
                 meta.data?.releaseInfo,
                 meta.data?.genres?.[0],
@@ -300,10 +308,8 @@ export default function Player() {
             {showNext && nextEpisode && (
               <UpNext
                 thumbnail={nextEpisode.thumbnail}
-                label={`T${nextEpisode.season} · E${nextEpisode.episode}`}
-                title={
-                  nextEpisode.name || nextEpisode.title || "Próximo episódio"
-                }
+                label={episodeLabel(nextEpisode.season, nextEpisode.episode)}
+                title={episodeName(nextEpisode) || "Próximo episódio"}
                 remaining={countdown}
                 total={settings.upNextSeconds}
                 playHref={`/leitor?${nextParams}`}
@@ -315,7 +321,7 @@ export default function Player() {
                 }
               >
                 <a className="zp-upnext__alt" href={`/titulo?${nextParams}`}>
-                  Escolher Fonte do próximo episódio →
+                  Escolher Fonte do próximo episódio
                 </a>
               </UpNext>
             )}
@@ -355,7 +361,7 @@ export default function Player() {
                     .map((item) => (
                       <li key={item.id}>
                         <a
-                          href={`/titulo?id=${id}&type=series&s=${item.season}&e=${item.episode}`}
+                          href={`/leitor?${new URLSearchParams({ id, type: "series", s: String(item.season), e: String(item.episode) })}`}
                           aria-current={
                             item.id === videoId ? "true" : undefined
                           }
@@ -370,12 +376,13 @@ export default function Player() {
                               }}
                             />
                           </span>
-                          <span>
-                            <b>{item.name ?? item.title ?? "Episódio"}</b>
-                            <small>
-                              T{item.season}:E{item.episode}
-                            </small>
-                          </span>
+                          <b>
+                            {episodeLabel(
+                              item.season,
+                              item.episode,
+                              episodeName(item),
+                            )}
+                          </b>
                         </a>
                       </li>
                     ))}
@@ -404,7 +411,7 @@ export default function Player() {
             if (mediaURL) {
               setWaiting(false);
               setError(
-                "O browser não conseguiu reproduzir esta Fonte. O formato pode não ser suportado ou a ligação foi interrompida.",
+                "O formato desta Fonte pode não ser suportado, ou a ligação foi interrompida.",
               );
             }
           }}
@@ -433,7 +440,7 @@ export default function Player() {
               srcLang={track.lang}
               label={
                 track.addonName
-                  ? `${track.lang} · ${track.addonName}`
+                  ? `${languageName(track.lang) ?? track.lang} · ${track.addonName}`
                   : track.lang
               }
             />

@@ -15,7 +15,7 @@ import type Hls from "hls.js";
 import { useTV } from "../hooks/state";
 import { Modal, hasOpenModal, lockDocumentScroll } from "../components/ui";
 import { ApiError, tvAPI } from "../services/data";
-import type { Source, TVChannel } from "../models/types";
+import type { Programme, Source, TVChannel } from "../models/types";
 import { PlayerSources } from "../components/PlayerSources";
 import { DOWNLOADS_KEY } from "../hooks/useDownloads";
 import type { Downloads } from "../models/types";
@@ -38,10 +38,12 @@ import {
   PlayerError,
   PlayerLoading,
   type Corner,
+  type MoreAction,
 } from "../../../shared/player/PlayerChrome";
 import { Icon } from "../../../shared/player/icons";
 import {
   channelFromDigits,
+  channelInitials,
   playerSettings,
 } from "../../../shared/player/models";
 import { readStored, writeStored } from "../../../shared/player/storage";
@@ -179,7 +181,11 @@ function PlaybackView({
     [retrying, setRetrying] = useState(0),
     [channelsOpen, setChannelsOpen] = useState(false),
     [sourcesOpen, setSourcesOpen] = useState(false),
-    [zapping, setZapping] = useState(""),
+    [zapping, setZapping] = useState<{
+      channel?: TVChannel;
+      number?: number;
+      label: string;
+    } | null>(null),
     [switchNote, setSwitchNote] = useState(() =>
       target.failover?.count && target.source
         ? `Falhou na lista anterior · a tentar na lista ${target.source.listName} (${target.failover.count} de ${MAX_SWITCHES})`
@@ -250,6 +256,13 @@ function PlaybackView({
         anchor: target.id,
         sort: zapSort,
       }),
+  });
+  // Shares the channel list's cache; asked for only while a channel change is shown.
+  const zapGuide = useQuery({
+    queryKey: ["tv", listId, "now", target.categoryId, tv.visibility],
+    enabled: isChannel && !!target.categoryId && (!!zapping || !!digits),
+    queryFn: ({ signal }) => tvAPI.now(listId, target.categoryId!, signal),
+    staleTime: 60000,
   });
   const now = useQuery({
     queryKey: ["tv", listId, "channel-guide", target.id, tv.visibility],
@@ -516,7 +529,7 @@ function PlaybackView({
         const { default: m } = await import("mpegts.js");
         if (disposed || failed) return;
         if (!m.isSupported())
-          throw new Error("Este navegador não suporta este canal.");
+          throw new Error("O Zeus não consegue reproduzir este canal.");
         const p = m.createPlayer({ type: "mpegts", isLive: !catchup, url });
         destroy = () => {
           p.unload();
@@ -621,12 +634,19 @@ function PlaybackView({
     z.delta += delta;
     const items = dock.data?.items ?? [];
     const at = items.findIndex((c) => c.id === target.id) + z.delta;
-    setZapping(items[at]?.name ?? (z.delta > 0 ? `+${z.delta}` : `${z.delta}`));
+    const next = items[at];
+    setZapping({
+      channel: next,
+      number: next
+        ? (next.number ?? (dock.data?.page ?? 0) * 48 + at + 1)
+        : undefined,
+      label: next?.name ?? (z.delta > 0 ? `+${z.delta}` : `${z.delta}`),
+    });
     clearTimeout(z.timer);
     z.timer = setTimeout(() => {
       const total = z.delta;
       z.delta = 0;
-      setZapping("");
+      setZapping(null);
       if (total) void change(total);
     }, ZAP_DELAY);
   };
@@ -731,8 +751,11 @@ function PlaybackView({
   }, [mode, slot, mount]);
   useLayoutEffect(() => () => mount.remove(), [mount]);
   // The full player covers the page; mini and preview give it back.
+  const wasFull = useRef(false);
   useEffect(() => {
-    if (mode === "mini") opener.current?.focus({ preventScroll: true });
+    if (mode === "mini" || (mode === "inline" && wasFull.current))
+      opener.current?.focus({ preventScroll: true });
+    wasFull.current = mode === "full";
     if (mode !== "full") return;
     const page = document.querySelector(".tv-app");
     const unlock = lockDocumentScroll();
@@ -764,9 +787,11 @@ function PlaybackView({
   const minimize = useCallback(() => {
     if (document.fullscreenElement)
       void document.exitFullscreen().catch(() => {});
-    if (settings.miniPlayer) setMode("mini");
+    // Back to the page's preview when it has one, so a mini player does not cover it.
+    if (slot) setMode("inline");
+    else if (settings.miniPlayer) setMode("mini");
     else tv.stop();
-  }, [settings.miniPlayer, tv]);
+  }, [slot, settings.miniPlayer, tv]);
 
   const programme = now.data?.find(
       (p) => p.start <= Date.now() && p.stop > Date.now(),
@@ -831,6 +856,63 @@ function PlaybackView({
     },
   });
   flashRef.current = player.flash;
+  const more: MoreAction[] = [
+    ...(isLive
+      ? [
+          {
+            label: liveRecording ? "Parar gravação" : "Gravar",
+            icon: "record",
+            record: true,
+            pressed: !!liveRecording,
+            onClick: toggleRecording,
+          },
+          ...(channel?.archiveDays && programme
+            ? [
+                {
+                  label: "Ver desde o início",
+                  icon: "restart",
+                  onClick: () =>
+                    tv.play(
+                      catchupTarget(
+                        { ...channel, archiveDays: channel.archiveDays! },
+                        programme,
+                      ),
+                    ),
+                },
+              ]
+            : []),
+          ...(channel?.archiveDays
+            ? [
+                {
+                  label: "Ver de novo",
+                  icon: "rewind",
+                  onClick: () => setCatchupOpen(true),
+                },
+              ]
+            : []),
+          {
+            label: "Guia do canal",
+            icon: "clock",
+            onClick: () => setGuideOpen(true),
+          },
+          {
+            label: "Abrir em multi-ecrã",
+            icon: "grid",
+            onClick: () => tv.openMulti(target.id),
+          },
+        ]
+      : []),
+    ...(catchup
+      ? []
+      : [
+          {
+            label: "Fontes",
+            icon: "sources",
+            pressed: sourcesOpen,
+            onClick: () => setSourcesOpen((open) => !open),
+          },
+        ]),
+  ];
   const typedChannel = digits
     ? dock.data?.items[channelFromDigits(digits, dock.data?.items ?? [])]
     : undefined;
@@ -872,7 +954,7 @@ function PlaybackView({
                 {logo ? (
                   <img src={logo} alt="" />
                 ) : (
-                  (target.title || "TV").slice(0, 2).toUpperCase()
+                  channelInitials(target.title || "TV", channel?.number)
                 )}
               </span>
             )
@@ -912,102 +994,36 @@ function PlaybackView({
               : undefined
           }
           actions={
-            <>
-              {!catchup && (
+            catchup ? (
+              <button
+                className="zp-pill"
+                onClick={() =>
+                  tv.play({
+                    section: "live",
+                    id: target.id,
+                    title: target.title,
+                    categoryId: target.categoryId,
+                  })
+                }
+              >
+                ● Voltar ao direto
+              </button>
+            ) : (
+              isLive && (
                 <button
-                  className={`zp-ib ${sourcesOpen ? "is-on" : ""}`}
-                  aria-label="Fontes"
-                  title="Fontes"
-                  aria-expanded={sourcesOpen}
-                  onClick={() => setSourcesOpen((open) => !open)}
+                  className={`zp-ib ${channelsOpen ? "is-on" : ""}`}
+                  aria-label="Canais"
+                  title="Canais (Enter)"
+                  aria-expanded={channelsOpen}
+                  aria-controls="tv-player-channels"
+                  onClick={() => setChannelsOpen((open) => !open)}
                 >
-                  <Icon name="sources" />
+                  <Icon name="list" />
                 </button>
-              )}
-              {catchup ? (
-                <button
-                  className="zp-pill"
-                  onClick={() =>
-                    tv.play({
-                      section: "live",
-                      id: target.id,
-                      title: target.title,
-                      categoryId: target.categoryId,
-                    })
-                  }
-                >
-                  ● Voltar ao direto
-                </button>
-              ) : (
-                isLive && (
-                  <>
-                    <button
-                      className={`zp-ib zp-ib--rec ${liveRecording ? "is-on" : ""}`}
-                      aria-label={liveRecording ? "Parar gravação" : "Gravar"}
-                      aria-pressed={!!liveRecording}
-                      title={liveRecording ? "Parar gravação" : "Gravar"}
-                      onClick={toggleRecording}
-                    >
-                      <Icon name="record" />
-                    </button>
-                    {channel?.archiveDays && programme && (
-                      <button
-                        className="zp-ib"
-                        aria-label="Ver desde o início"
-                        title="Ver desde o início"
-                        onClick={() =>
-                          tv.play(
-                            catchupTarget(
-                              { ...channel, archiveDays: channel.archiveDays! },
-                              programme,
-                            ),
-                          )
-                        }
-                      >
-                        <Icon name="restart" />
-                      </button>
-                    )}
-                    {channel?.archiveDays && (
-                      <button
-                        className="zp-ib"
-                        aria-label="Ver de novo"
-                        title="Ver de novo"
-                        onClick={() => setCatchupOpen(true)}
-                      >
-                        <Icon name="rewind" />
-                      </button>
-                    )}
-                    <button
-                      className="zp-ib"
-                      aria-label="Guia do canal"
-                      title="Guia do canal"
-                      onClick={() => setGuideOpen(true)}
-                    >
-                      <Icon name="clock" />
-                    </button>
-                    <button
-                      className="zp-ib"
-                      aria-label="Abrir em multi-ecrã"
-                      title="Abrir em multi-ecrã"
-                      onClick={() => tv.openMulti(target.id)}
-                    >
-                      <Icon name="grid" />
-                    </button>
-                    <button
-                      className={`zp-ib ${channelsOpen ? "is-on" : ""}`}
-                      aria-label="Canais"
-                      title="Canais (Enter)"
-                      aria-expanded={channelsOpen}
-                      aria-controls="tv-player-channels"
-                      onClick={() => setChannelsOpen((open) => !open)}
-                    >
-                      <Icon name="list" />
-                    </button>
-                  </>
-                )
-              )}
-            </>
+              )
+            )
           }
+          more={more}
           info={() => [
             [
               "Origem",
@@ -1032,7 +1048,21 @@ function PlaybackView({
                   setRetrying(0);
                   setAttempt((x) => x + 1);
                 }}
-              />
+              >
+                {isLive && !mini && (
+                  <>
+                    <button
+                      className="zp-pill"
+                      onClick={() => setChannelsOpen(true)}
+                    >
+                      Ver canais
+                    </button>
+                    <button className="zp-pill" onClick={() => queueChange(1)}>
+                      Canal seguinte
+                    </button>
+                  </>
+                )}
+              </PlayerError>
             ) : needsStart ? (
               <div className="zp-center">
                 <button
@@ -1059,17 +1089,18 @@ function PlaybackView({
           aside={
             <>
               {zapping && !digits && (
-                <div className="zp-number" aria-live="polite">
-                  <small>{zapping}</small>
-                </div>
+                <ZapCard
+                  {...zapping}
+                  guide={zapping.channel && zapGuide.data?.[zapping.channel.id]}
+                />
               )}
               {digits && (
-                <div className="zp-number" aria-live="polite">
-                  {digits}
-                  <small>
-                    {typedChannel ? typedChannel.name : "Sem canal"}
-                  </small>
-                </div>
+                <ZapCard
+                  number={digits}
+                  channel={typedChannel}
+                  label={typedChannel?.name ?? "Sem canal"}
+                  guide={typedChannel && zapGuide.data?.[typedChannel.id]}
+                />
               )}
               {isChannel && channelsOpen && (
                 <PlayerChannels onClose={() => setChannelsOpen(false)} />
@@ -1161,5 +1192,45 @@ function PlaybackView({
         </Modal>
       )}
     </>
+  );
+}
+
+function ZapCard({
+  number,
+  channel,
+  label,
+  guide,
+}: {
+  number?: number | string;
+  channel?: TVChannel;
+  label: string;
+  guide?: { now?: Programme; next?: Programme };
+}) {
+  return (
+    <div className="zp-number" aria-live="polite">
+      {number !== undefined && <b>{number}</b>}
+      {channel && (
+        <span className="zp-logo" aria-hidden="true">
+          {channel.logo ? (
+            <img src={channel.logo} alt="" />
+          ) : (
+            channelInitials(channel.name, channel.number)
+          )}
+        </span>
+      )}
+      <span className="zp-number__t">
+        <strong>{label}</strong>
+        {guide?.now && (
+          <small>
+            <b>Agora</b> {guide.now.title}
+          </small>
+        )}
+        {guide?.next && (
+          <small>
+            <b>A seguir</b> {clock(guide.next.start)} · {guide.next.title}
+          </small>
+        )}
+      </span>
+    </div>
   );
 }
