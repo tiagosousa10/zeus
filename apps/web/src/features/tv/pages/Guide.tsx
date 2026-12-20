@@ -19,11 +19,14 @@ import {
   useRecordings,
 } from "../hooks/useRecordings";
 import type { Programme } from "../models/types";
+import { ZAP_DELAY } from "../models/playback-helpers";
+import { GUIDE_KEYS, KeysHelp, useKeysHelp } from "../components/TVKeys";
 import {
   civilDate,
   localDayKey as dayKey,
   shiftLocalDay,
   localDayBounds,
+  guideBlock,
   guideWindows,
   mergeGuideWindows,
   type GuideGrid as Grid,
@@ -41,7 +44,8 @@ export default function Guide() {
     [clock, setClock] = useState(Date.now()),
     [selected, setSelected] = useState<{
       channel: Grid["channels"][number];
-      programme: Programme;
+      /** Absent when the channel itself was chosen and nothing is on air. */
+      programme?: Programme;
     } | null>(null),
     scroll = useRef<HTMLDivElement>(null);
   const { from, to } = localDayBounds(day);
@@ -179,10 +183,23 @@ export default function Guide() {
   // First click selects a programme; a second one on the same on-air programme plays it.
   const choose = (c: Grid["channels"][number], p: Programme) => {
     const same =
-      selected?.channel.id === c.id && selected.programme.start === p.start;
+      selected?.channel.id === c.id && selected.programme?.start === p.start;
     if (same && onAir(p)) tv.play(target(c));
     else setSelected({ channel: c, programme: p });
   };
+  // A channel works as in the Workspace: the first click previews, the second plays.
+  const previewTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(previewTimer.current), []);
+  useEffect(() => {
+    if (tv.target && !tv.target.inline) clearTimeout(previewTimer.current);
+  }, [tv.target]);
+  const chooseChannel = (c: Grid["channels"][number]) => {
+    clearTimeout(previewTimer.current);
+    if (selected?.channel.id === c.id) return tv.play(target(c));
+    setSelected({ channel: c, programme: c.programmes.find(onAir) });
+    previewTimer.current = setTimeout(() => tv.preview(target(c)), ZAP_DELAY);
+  };
+  const help = useKeysHelp(!(tv.target && !tv.target.inline));
   const scrollBy = (hoursDelta: number) =>
     scroll.current?.scrollBy({ left: hoursDelta * 240, behavior: "smooth" });
   return (
@@ -211,7 +228,7 @@ export default function Guide() {
         </div>
         <div className="tv-toolbar">
           <select
-            aria-label="Pasta do guia"
+            aria-label="Pasta"
             value={category}
             onChange={(e) => {
               setCategory(e.target.value);
@@ -242,7 +259,7 @@ export default function Guide() {
         <GuideInfo
           channel={selected.channel}
           programme={selected.programme}
-          onAir={onAir(selected.programme)}
+          onAir={!!selected.programme && onAir(selected.programme)}
           onClose={() => setSelected(null)}
         />
       )}
@@ -252,9 +269,16 @@ export default function Guide() {
         <EmptyState
           title="Não foi possível carregar o guia"
           action={
-            <button onClick={() => void q.refetch()}>Tentar de novo</button>
+            <div className="tv-toolbar tv-empty-actions">
+              <button onClick={() => void q.refetch()}>Tentar de novo</button>
+              <button onClick={() => tv.navigate({ section: "live" })}>
+                Ver canais sem guia
+              </button>
+            </div>
           }
-        />
+        >
+          {q.error.message}
+        </EmptyState>
       ) : !q.data?.channels.length ? (
         <EmptyState title="Sem programação disponível">
           O fornecedor não disponibilizou programação para esta selecção.
@@ -311,14 +335,10 @@ export default function Guide() {
                 <div className="tv-guide-row" key={c.id}>
                   <button
                     className="tv-guide-channel"
-                    onClick={() =>
-                      tv.play({
-                        section: "live",
-                        id: c.id,
-                        title: c.name,
-                        categoryId: c.categoryId,
-                      })
+                    aria-current={
+                      selected?.channel.id === c.id ? "true" : undefined
                     }
+                    onClick={() => chooseChannel(c)}
                   >
                     {c.logo && <img src={c.logo} alt="" />}
                     <strong>{c.name}</strong>
@@ -347,54 +367,57 @@ export default function Guide() {
                         Sem informação
                       </span>
                     ))}
-                    {c.programmes.map((p, i) => (
-                      <button
-                        key={`${p.start}:${i}`}
-                        data-start={p.start}
-                        data-stop={p.stop}
-                        onKeyDown={moveProgramme}
-                        aria-pressed={
-                          selected?.channel.id === c.id &&
-                          selected.programme.start === p.start
-                        }
-                        className={
-                          (p.start <= clock && p.stop > clock ? "is-now" : "") +
-                          (p.stop <= clock ? " is-past" : "")
-                        }
-                        style={{
-                          left: `${(Math.max(0, p.start - from) / (to - from)) * 100}%`,
-                          width: `${((Math.min(to, p.stop) - Math.max(from, p.start)) / (to - from)) * 100}%`,
-                        }}
-                        onClick={() => choose(c, p)}
-                      >
-                        <small>
-                          {time(p.start)} – {time(p.stop)}
-                        </small>
-                        <strong>{p.title}</strong>
-                        {inArchive(c, p, clock) && p.stop <= clock && (
-                          <span
-                            className="tv-guide-mark"
-                            aria-label="Disponível para rever"
-                          >
-                            ↺
-                          </span>
-                        )}
-                        {recordings.forProgramme(tv.listId, c.id, p) && (
-                          <span
-                            className="tv-guide-mark tv-guide-mark--rec"
-                            aria-label="Gravação agendada"
-                          >
-                            ●
-                          </span>
-                        )}
-                        {p.start <= clock && p.stop > clock && (
-                          <progress
-                            value={clock - p.start}
-                            max={p.stop - p.start}
-                          />
-                        )}
-                      </button>
-                    ))}
+                    {c.programmes
+                      .filter((p) => p.stop > from && p.start < to)
+                      .map((p, i) => (
+                        <button
+                          key={`${p.start}:${i}`}
+                          data-start={p.start}
+                          data-stop={p.stop}
+                          onKeyDown={moveProgramme}
+                          aria-pressed={
+                            selected?.channel.id === c.id &&
+                            selected.programme?.start === p.start
+                          }
+                          className={
+                            (p.start <= clock && p.stop > clock
+                              ? "is-now"
+                              : "") + (p.stop <= clock ? " is-past" : "")
+                          }
+                          style={(({ left, width }) => ({
+                            left: `${left}%`,
+                            width: `${width}%`,
+                          }))(guideBlock(p, from, to))}
+                          onClick={() => choose(c, p)}
+                        >
+                          <small>
+                            {time(p.start)} – {time(p.stop)}
+                          </small>
+                          <strong>{p.title}</strong>
+                          {inArchive(c, p, clock) && p.stop <= clock && (
+                            <span
+                              className="tv-guide-mark"
+                              aria-label="Disponível para rever"
+                            >
+                              ↺
+                            </span>
+                          )}
+                          {recordings.forProgramme(tv.listId, c.id, p) && (
+                            <span
+                              className="tv-guide-mark tv-guide-mark--rec"
+                              aria-label="Gravação agendada"
+                            >
+                              ●
+                            </span>
+                          )}
+                          {p.start <= clock && p.stop > clock && (
+                            <progress
+                              value={clock - p.start}
+                              max={p.stop - p.start}
+                            />
+                          )}
+                        </button>
+                      ))}
                     {clock >= from && clock < to && (
                       <span
                         className="tv-now-line"
@@ -446,6 +469,7 @@ export default function Guide() {
           </div>
         </>
       )}
+      {help.open && <KeysHelp keys={GUIDE_KEYS} onClose={help.close} />}
     </section>
   );
 }
@@ -469,7 +493,7 @@ function GuideInfo({
   onClose,
 }: {
   channel: Grid["channels"][number];
-  programme: Programme;
+  programme?: Programme;
   onAir: boolean;
   onClose: () => void;
 }) {
@@ -483,10 +507,14 @@ function GuideInfo({
   const previewing = tv.target?.id === channel.id && tv.target.inline;
   const favorite = tv.prefs.favorites.live.includes(channel.id);
   const recordings = useRecordings();
-  const scheduled = recordings.forProgramme(tv.listId, channel.id, programme);
-  const future = programme.start > Date.now();
-  const archived = inArchive(channel, programme);
-  const left = Math.max(0, Math.round((programme.stop - Date.now()) / 60000));
+  const scheduled =
+    programme && recordings.forProgramme(tv.listId, channel.id, programme);
+  const future = !!programme && programme.start > Date.now();
+  const archived = !!programme && inArchive(channel, programme);
+  const live = onAir || !programme;
+  const left = programme
+    ? Math.max(0, Math.round((programme.stop - Date.now()) / 60000))
+    : 0;
   return (
     <section className="tv-guide-info" aria-label="Programa seleccionado">
       <div className="tv-preview-screen">
@@ -500,16 +528,19 @@ function GuideInfo({
       <div className="tv-guide-info-copy">
         <p className="tv-guide-info-meta">
           {onAir && <span className="tv-preview-now">Agora</span>}{" "}
-          {channel.name} · {time(programme.start)}–{time(programme.stop)}
+          {channel.name}
+          {programme && ` · ${time(programme.start)}–${time(programme.stop)}`}
           {onAir && ` · ${left} min restantes`}
         </p>
-        <h2>{programme.title}</h2>
+        <h2>{programme?.title ?? channel.name}</h2>
         <p>
-          {programme.description ||
-            "O fornecedor não disponibilizou uma descrição."}
+          {programme
+            ? programme.description ||
+              "O fornecedor não disponibilizou uma descrição."
+            : "Sem programação no guia para agora."}
         </p>
         <div className="tv-toolbar">
-          {onAir && (
+          {live && (
             <button
               className="tv-primary"
               onClick={() =>
@@ -526,7 +557,7 @@ function GuideInfo({
                 tv.play(
                   catchupTarget(
                     { ...channel, archiveDays: channel.archiveDays! },
-                    programme,
+                    programme!,
                   ),
                 )
               }
@@ -534,7 +565,8 @@ function GuideInfo({
               ↺ Ver desde o início
             </button>
           )}
-          {(future || onAir) &&
+          {programme &&
+            (future || onAir) &&
             (scheduled ? (
               <button
                 className="tv-record is-on"
@@ -561,7 +593,7 @@ function GuideInfo({
                     .catch(() => {})
                 }
               >
-                ● Gravar
+                <i className="tv-record-dot" aria-hidden="true" /> Gravar
               </button>
             ))}
           <button
