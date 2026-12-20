@@ -219,12 +219,6 @@ body:has(.zeus-loader[data-loading-scope="local"]) .zeus-activity {
 .zeus-player .p-top {
   padding-right: 150px;
 }
-.title-sources {
-  max-width: 1200px !important;
-  margin-left: auto !important;
-  margin-right: auto !important;
-  width: calc(100% - 48px) !important;
-}
 .title-sources .sources-head,
 .title-sources .t-section-head {
   align-items: center !important;
@@ -258,9 +252,6 @@ body:has(.zeus-loader[data-loading-scope="local"]) .zeus-activity {
   .global-search-trigger span,
   .global-search-trigger kbd {
     display: none;
-  }
-  .title-sources {
-    width: calc(100% - 28px) !important;
   }
   .player-menu-toggle {
     right: 14px;
