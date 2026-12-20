@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useMemberState } from "../../../shared/hooks/session";
 import { catalog } from "../../cinema/services/catalog";
-import { titleHref } from "../../cinema/models/media";
+import { genreName, titleHref } from "../../cinema/models/media";
 import {
   fold,
   matchScore,
@@ -48,14 +48,22 @@ export default function UniversalSearch({
     loading: memberLoading,
     error: memberError,
   } = useMemberState();
-  const [value, setValue] = useState(
-    inline ? new URLSearchParams(location.search).get("q") || "" : "",
+  // Inline, the URL can open Explorar already filtered (e.g. «Ver tudo» on a Cinema row).
+  const [initial] = useState(
+    () => new URLSearchParams(inline ? location.search : ""),
   );
+  const [value, setValue] = useState(initial.get("q") || "");
   const [term, setTerm] = useState(value),
-    [scope, setScope] = useState<string>(),
-    [kind, setKind] = useState<string>(),
+    [scope, setScope] = useState<string | undefined>(
+      initial.get("genre") ? "cinema" : undefined,
+    ),
+    [kind, setKind] = useState<string | undefined>(
+      initial.get("type") || undefined,
+    ),
     [year, setYear] = useState<string>(),
-    [genre, setGenre] = useState<string>(),
+    [genre, setGenre] = useState<string | undefined>(
+      initial.get("genre") || undefined,
+    ),
     [limit, setLimit] = useState(60),
     [active, setActive] = useState(0);
   const resultsRef = useRef<HTMLDivElement>(null);
@@ -253,15 +261,18 @@ export default function UniversalSearch({
         entries.push({
           key,
           name: item.name,
-          detail: `${item.type === "series" ? "Série" : "Filme"} · ${item.releaseInfo || "Cinema"}${item.genres?.length ? " · " + item.genres.slice(0, 2).join(", ") : ""}`,
+          detail: `${item.type === "series" ? "Série" : "Filme"} · ${item.releaseInfo || "Cinema"}${item.genres?.length ? " · " + item.genres.slice(0, 2).map(genreName).join(", ") : ""}`,
           module: "Cinema",
           href: titleHref(item),
           image: item.poster,
           score: fold(item.name) === intent.text ? 100 : 80,
         });
       }
+    // Without a search term the catalogue's own order (popularity) is kept.
     return entries.sort(
-      (a, b) => b.score - a.score || a.name.localeCompare(b.name, "pt"),
+      (a, b) =>
+        b.score - a.score ||
+        (intent.text ? a.name.localeCompare(b.name, "pt") : 0),
     );
   }, [tv.data, cinema.data, intent]);
   useEffect(() => {
@@ -269,21 +280,25 @@ export default function UniversalSearch({
       ?.querySelector(`[data-result-index="${active}"]`)
       ?.scrollIntoView({ block: "nearest" });
   }, [active]);
+  const mixed =
+    results.some((item) => item.module === "TV") &&
+    results.some((item) => item.module === "Cinema");
   const shown = results.slice(0, limit),
     busy =
       (tv.isFetching && intent.module !== "cinema") ||
       (cinema.isFetching && intent.module !== "tv" && intent.kind !== "live");
   const body = (
     <div className="universal-search">
-      <div className="universal-search-heading">
-        <span>O TEU UNIVERSO, NUMA PESQUISA</span>
-        <p>Cinema, canais e as tuas listas IPTV.</p>
-      </div>
+      {!inline && (
+        <p className="universal-search-lede">
+          Cinema, canais e as tuas listas IPTV.
+        </p>
+      )}
       <label className="universal-field">
         <span aria-hidden="true">⌕</span>
         <input
           type="search"
-          autoFocus
+          autoFocus={!inline || !initial.get("genre")}
           value={value}
           aria-label="Pesquisar em Cinema e TV"
           placeholder="Um título, um canal, uma descoberta…"
@@ -309,7 +324,7 @@ export default function UniversalSearch({
                 ?.click();
           }}
         />
-        <kbd>⌘ K</kbd>
+        {!inline && <kbd>⌘ K</kbd>}
       </label>
       <div className="universal-filters">
         <div role="group" aria-label="Módulo de pesquisa">
@@ -327,44 +342,48 @@ export default function UniversalSearch({
             </button>
           ))}
         </div>
-        <label>
-          Tipo
-          <select
-            aria-label="Tipo de conteúdo"
-            value={intent.kind}
-            onChange={(e) => setKind(e.target.value)}
-          >
-            <option value="">Todos</option>
-            <option value="movie">Filmes</option>
-            <option value="series">Séries</option>
-            <option value="live">Canais</option>
-          </select>
-        </label>
-        <label>
-          Género
-          <select
-            aria-label="Género"
-            value={intent.genre}
-            onChange={(e) => setGenre(e.target.value)}
-          >
-            <option value="">Todos</option>
-            {[
-              ["Action", "Ação"],
-              ["Adventure", "Aventura"],
-              ["Comedy", "Comédia"],
-              ["Drama", "Drama"],
-              ["Documentary", "Documentário"],
-              ["Sci-Fi", "Ficção científica"],
-              ["Thriller", "Thriller"],
-              ["Horror", "Terror"],
-              ["Animation", "Animação"],
-            ].map(([v, n]) => (
-              <option key={v} value={v}>
-                {n}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div
+          className="universal-chips"
+          role="group"
+          aria-label="Tipo de conteúdo"
+        >
+          {[
+            ["", "Todos"],
+            ["movie", "Filmes"],
+            ["series", "Séries"],
+            ["live", "Canais"],
+          ].map(([v, n]) => (
+            <button
+              key={v}
+              aria-pressed={intent.kind === v}
+              onClick={() => setKind(v)}
+            >
+              {n}
+            </button>
+          ))}
+        </div>
+        <div className="universal-chips" role="group" aria-label="Género">
+          {[
+            "",
+            "Action",
+            "Adventure",
+            "Comedy",
+            "Drama",
+            "Documentary",
+            "Sci-Fi",
+            "Thriller",
+            "Horror",
+            "Animation",
+          ].map((v) => (
+            <button
+              key={v}
+              aria-pressed={intent.genre === v}
+              onClick={() => setGenre(v)}
+            >
+              {v ? genreName(v) : "Todos os géneros"}
+            </button>
+          ))}
+        </div>
         <label>
           Ano
           <select
@@ -437,13 +456,14 @@ export default function UniversalSearch({
       )}
       <div className="search-result-meta">
         <span>{results.length} resultados disponíveis</span>
-        <small>↑ ↓ escolher · ↵ abrir · esc fechar</small>
+        <small>↑ ↓ escolher · ↵ abrir{inline ? "" : " · esc fechar"}</small>
       </div>
       <div className="universal-results" ref={resultsRef}>
         {shown.map((item, i) => (
           <a
             key={item.key}
             href={item.href}
+            data-module={item.module.toLowerCase()}
             data-result-index={i}
             aria-current={active === i ? "true" : undefined}
             onFocus={() => setActive(i)}
@@ -466,9 +486,11 @@ export default function UniversalSearch({
               <strong>{item.name}</strong>
               <small>{item.detail}</small>
             </span>
-            <span className={`search-module ${item.module.toLowerCase()}`}>
-              {item.module}
-            </span>
+            {mixed && (
+              <span className={`search-module ${item.module.toLowerCase()}`}>
+                {item.module}
+              </span>
+            )}
             <span aria-hidden="true">↗</span>
           </a>
         ))}

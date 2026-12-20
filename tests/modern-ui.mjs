@@ -65,9 +65,14 @@ try {
     .getByRole("searchbox", { name: "Pesquisar em Cinema e TV" })
     .fill("canais Portugal");
   await page.waitForFunction(
-    () => document.querySelectorAll(".search-module.tv").length === 60,
+    () =>
+      document.querySelectorAll('.universal-results a[data-module="tv"]')
+        .length === 60,
   );
-  assert.equal(await page.locator(".search-module.tv").count(), 60);
+  assert.equal(
+    await page.locator('.universal-results a[data-module="tv"]').count(),
+    60,
+  );
   await page.screenshot({ path: out + "/search-tv.png" });
   await page
     .getByRole("searchbox", { name: "Pesquisar em Cinema e TV" })
