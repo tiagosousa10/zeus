@@ -20,6 +20,13 @@ const KEYS: [string, string][] = [
   ["Esta ajuda", "?"],
 ];
 
+/** After signing in, "/" opens the member's startup page again. */
+export function enterHome(replace = false) {
+  sessionStorage.removeItem(STARTED);
+  if (replace) location.replace("/");
+  else location.assign("/");
+}
+
 /** Applies the member's interface choices everywhere and owns remote navigation. */
 export function AppPreferences() {
   const member = useMemberState();
