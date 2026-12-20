@@ -128,24 +128,6 @@
   position: relative;
   isolation: isolate;
 }
-.tv-aurora {
-  position: fixed;
-  z-index: -1;
-  inset: 0;
-  pointer-events: none;
-  background:
-    radial-gradient(
-      60% 65% at 0 0,
-      rgba(var(--aurora-a), 0.5),
-      transparent 70%
-    ),
-    radial-gradient(
-      50% 55% at 100% 0,
-      rgba(var(--aurora-b), 0.5),
-      transparent 70%
-    ),
-    radial-gradient(65% 30% at 50% 100%, #7de3f01a, transparent);
-}
 .tv-title-row {
   display: flex;
   align-items: center;
@@ -160,7 +142,7 @@
   margin: 20px 0;
 }
 .tv-outline {
-  font-family: Arial, sans-serif;
+  font-family: inherit;
   font-weight: 800;
   color: transparent;
   -webkit-text-stroke: 1px #f5f5f770;
@@ -309,7 +291,7 @@
 }
 .tv-eyebrow {
   font:
-    11px ui-monospace,
+    12px ui-monospace,
     monospace;
   letter-spacing: 0.18em;
   color: #b6c4cb;
@@ -385,6 +367,50 @@
 .tv-empty p {
   max-width: 500px;
   margin: 20px auto;
+}
+.tv-empty .tv-empty-actions {
+  justify-content: center;
+}
+/* With no list yet the brand art has the room; once there are channels they come first. */
+.tv-no-lists {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  align-items: center;
+  gap: 40px;
+  min-height: min(620px, calc(100dvh - 160px));
+}
+.tv-no-lists img {
+  width: 100%;
+  height: 100%;
+  max-height: 620px;
+  object-fit: cover;
+  object-position: 60% center;
+  opacity: 0.75;
+  mask-image:
+    linear-gradient(90deg, transparent, black 30%, black 70%, transparent),
+    linear-gradient(transparent, black 15%, black 70%, transparent);
+  mask-composite: intersect;
+}
+.tv-app .tv-no-lists h1 {
+  margin: 0 0 16px;
+  font-size: clamp(36px, 4vw, 56px);
+}
+.tv-no-lists p {
+  max-width: 420px;
+  margin: 0 0 24px;
+  color: #b2c2c6;
+  font-size: 16px;
+  line-height: 1.6;
+}
+@media (max-width: 760px) {
+  .tv-no-lists {
+    grid-template-columns: 1fr;
+    gap: 8px;
+    min-height: 0;
+  }
+  .tv-no-lists img {
+    height: 300px;
+  }
 }
 .tv-skeleton {
   height: 190px;
@@ -692,7 +718,7 @@
     font-size: 55px;
   }
   .tv-eyebrow {
-    font-size: 9px;
+    font-size: 12px;
   }
   .tv-section-heading > span {
     display: none;
@@ -1599,7 +1625,7 @@
   object-fit: contain;
 }
 .tv-portal .tv-eyebrow {
-  font-size: 9px;
+  font-size: 12px;
   padding-right: 44px;
 }
 .tv-detail-panel {
@@ -1845,8 +1871,14 @@
   overflow: hidden;
   pointer-events: none;
 }
-.tv-guide-timeline button.is-past {
-  opacity: 0.6;
+.tv-guide-timeline button.is-past,
+.tv-guide-timeline button.is-past strong {
+  color: #a9bcc0;
+  background: #ffffff04;
+}
+.tv-app .tv-guide-channel[aria-current="true"] {
+  border-color: #7de3f099;
+  background: #10262a !important;
 }
 .tv-guide-timeline button[aria-pressed="true"] {
   outline: 2px solid #7de3f0;
@@ -1914,9 +1946,16 @@
   border-color: #ff5a4e55;
 }
 .tv-app .tv-record:not(.is-on) {
+  color: #f5f5f7;
+  border-color: #ffffff2a;
+}
+.tv-record-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 4px;
+  border-radius: 50%;
   background: #ff5a4e;
-  border-color: #ff5a4e;
-  color: #fff;
 }
 .tv-app .tv-preview-rewind {
   margin-top: 6px;
