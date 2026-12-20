@@ -87,9 +87,17 @@ function useTVState() {
     retry: false,
   });
   // Browsing keeps playback alive so it can continue in the mini player.
-  function navigate(next: TVView) {
+  function navigate(next: TVView, replace = false) {
     setView(next);
-    history.pushState(null, "", encodeView(next));
+    if (!replace) return history.pushState(null, "", encodeView(next));
+    // Keeps one-off requests that the effects below have yet to read.
+    const current = new URLSearchParams(location.hash.slice(1));
+    const params = new URLSearchParams(encodeView(next).slice(1));
+    for (const key of ["play", "name", "last", "lists"]) {
+      const value = current.get(key);
+      if (value !== null) params.set(key, value);
+    }
+    history.replaceState(null, "", "#" + params);
   }
   useEffect(() => {
     const listener = () => {
@@ -239,8 +247,8 @@ function useTVState() {
     section: view.section,
     categoryId: view.categoryId,
     setSection: (section: Section) => navigate({ section }),
-    setCategory: (categoryId?: string) =>
-      navigate({ section: view.section, categoryId }),
+    setCategory: (categoryId?: string, replace = false) =>
+      navigate({ section: view.section, categoryId }, replace),
     setListId: (id: string, play?: PlaybackTarget) => {
       sessionStorage.setItem("zeus-tv-list", id);
       pendingPlay.current = play ? { ...play, inline: false } : null;

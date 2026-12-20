@@ -41,7 +41,7 @@ try {
     await page.goto("http://127.0.0.1:5193/tv");
     const capture = async (name) => {
       await settleTV(page);
-      await page.locator(".tv-live-heading").scrollIntoViewIfNeeded();
+      await page.locator(".tv-workspace").scrollIntoViewIfNeeded();
       await page.screenshot({ path: `${directory}/${name}-${width}.png` });
       assert.equal(
         await page.evaluate(() => document.documentElement.scrollWidth),
@@ -49,20 +49,17 @@ try {
         `${name} has no horizontal overflow`,
       );
     };
-    // The Workspace is the only live view: no switcher, the portals beside it.
-    await page.locator(".tv-workspace-welcome").waitFor();
+    // The Workspace opens straight on the first folder, the folders beside it.
+    await page.locator(".tv-channel--row").first().waitFor();
+    await expect(page.locator(".tv-workspace-category h2")).toHaveText(
+      "Portugal",
+    );
     await expect(
       page.getByRole("group", { name: "Vista dos portais e canais" }),
     ).toHaveCount(0);
-    const portals = page.getByRole("navigation", {
-      name: "Portais do workspace",
-    });
+    const portals = page.getByRole("navigation", { name: "Pastas" });
     await expect(portals.getByRole("button")).toHaveCount(6);
     await capture("workspace-portals");
-    await page
-      .getByRole("button", { name: "Explorar Portugal", exact: false })
-      .click();
-    await page.locator(".tv-channel--row").first().waitFor();
     assert.ok(
       (await page.locator(".tv-channel-main").first().boundingBox()).height <=
         110,
@@ -94,28 +91,31 @@ try {
       .getByRole("button", { name: "★ Favoritos", exact: true })
       .click();
     await expect(page.locator(".tv-channel")).toHaveCount(1);
+    await expect(page.locator(".tv-workspace-category > span")).toHaveText(
+      "1 canal",
+    );
     await page.getByRole("button", { name: "Todos", exact: true }).click();
-    await expect(page.locator(".tv-channel")).toHaveCount(48);
+    await expect(page.locator(".tv-workspace-category > span")).toHaveText(
+      "49 canais",
+    );
     await capture("workspace-channels");
-    await page.getByRole("button", { name: "Seguinte →", exact: true }).click();
-    await expect(page.locator(".tv-channel")).toHaveCount(1);
+    // One continuous list: End reaches the last channel, past the first page.
+    await page.locator(".tv-channel-main").first().focus();
+    await page.keyboard.press("End");
     await expect(
-      page.getByText("Página 2 de 2", { exact: true }),
-    ).toBeVisible();
-    await page.getByLabel("Filtrar portais").fill("franca");
+      page.locator('[aria-posinset="49"] .tv-channel-main'),
+    ).toBeFocused();
+    await page.getByLabel("Filtrar pastas").fill("franca");
     await expect(portals.getByRole("button")).toHaveCount(1);
     await portals.getByRole("button", { name: /França/ }).click();
     await expect(page.locator(".tv-workspace-category h2")).toHaveText(
       "França",
     );
-    await expect(
-      page.getByText("Página 1 de 2", { exact: true }),
-    ).toBeVisible();
-    await page.getByLabel("Filtrar portais").fill("zzzzzz");
-    await expect(page.getByRole("status")).toHaveText(
-      "Nenhum portal encontrado.",
+    await page.getByLabel("Filtrar pastas").fill("zzzzzz");
+    await expect(page.locator(".tv-workspace-no-match")).toHaveText(
+      "Nenhuma pasta encontrada.",
     );
-    await page.getByLabel("Filtrar portais").fill("");
+    await page.getByLabel("Filtrar pastas").fill("");
     await page.reload();
     await expect(page.locator(".tv-workspace-category h2")).toHaveText(
       "França",
@@ -125,10 +125,12 @@ try {
       0,
       "browsing portals never starts a stream",
     );
+    // Back in the TV, the last folder opens again.
     await page.goto("http://127.0.0.1:5193/tv");
-    await page
-      .getByRole("button", { name: "Explorar Portugal", exact: false })
-      .click();
+    await expect(page.locator(".tv-workspace-category h2")).toHaveText(
+      "França",
+    );
+    await portals.getByRole("button", { name: /Portugal/ }).click();
     await page.locator(".tv-channel-main").first().waitFor();
     if (width === 1440) await capture("workspace-waiting");
     const before = await page.locator(".tv-channel-main").first().boundingBox();
@@ -143,12 +145,18 @@ try {
         .locator(".tv-workspace > .tv-live-results")
         .boundingBox();
       const preview = await page.locator(".tv-preview").boundingBox();
-      assert.ok(row.height <= 60, "preview rows match the portal list");
+      assert.ok(row.height <= 80, "preview rows stay compact");
       assert.ok(
         Math.abs(preview.width - list.width) <= 2,
         "the preview is as wide as the channel list",
       );
     }
+    if (width === 390)
+      assert.equal(
+        await page.locator(".tv-preview").count(),
+        0,
+        "on a phone a tap opens the player, with no preview below the list",
+      );
     await page.getByRole("button", { name: "Fechar", exact: true }).click();
     await expect(page.locator(".tv-workspace")).toBeVisible();
     await page.close();

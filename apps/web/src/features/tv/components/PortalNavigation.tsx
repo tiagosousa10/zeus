@@ -24,7 +24,7 @@ export function PortalNavigation({
   return (
     <aside className="tv-workspace-sidebar">
       <div className="tv-workspace-sidebar-title">
-        <span>Os teus portais</span>
+        <span>Pastas</span>
         <small>{categories.length}</small>
       </div>
       <label className="tv-workspace-search">
@@ -40,13 +40,13 @@ export function PortalNavigation({
         </svg>
         <input
           type="search"
-          aria-label="Filtrar portais"
-          placeholder="Encontrar portal…"
+          aria-label="Filtrar pastas"
+          placeholder="Encontrar pasta…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
       </label>
-      <nav className="tv-workspace-portals" aria-label="Portais do workspace">
+      <nav className="tv-workspace-portals" aria-label="Pastas">
         {visible.map((category) => (
           <button
             key={category.id}
@@ -64,7 +64,7 @@ export function PortalNavigation({
         ))}
         {!visible.length && (
           <p className="tv-workspace-no-match" role="status">
-            Nenhum portal encontrado.
+            Nenhuma pasta encontrada.
           </p>
         )}
       </nav>

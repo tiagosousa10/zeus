@@ -152,11 +152,9 @@ try {
 
   // Virtual folders appear in the Workspace once there is history.
   await expect(
-    page
-      .getByRole("navigation", { name: "Portais do workspace" })
-      .getByRole("button", {
-        name: /Vistos recentemente/,
-      }),
+    page.getByRole("navigation", { name: "Pastas" }).getByRole("button", {
+      name: /Vistos recentemente/,
+    }),
   ).toBeVisible();
 
   // Ten days, hour steps and the selected programme panel.

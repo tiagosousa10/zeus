@@ -6,6 +6,7 @@ import { tvAPI } from "../services/data";
 import { toggleFavorite } from "../models/helpers";
 import { catchupTarget, inArchive } from "./CatchupDialog";
 import type { TVChannel } from "../models/types";
+import { ChannelLogo } from "./ui";
 
 const DAY = 86_400_000;
 const DAYS = [
@@ -64,13 +65,7 @@ export function LivePreview({
         )}
       </div>
       <div className="tv-preview-title">
-        <span className="tv-logo">
-          {channel.logo ? (
-            <img src={channel.logo} alt="" />
-          ) : (
-            channel.name.slice(0, 3)
-          )}
-        </span>
+        <ChannelLogo channel={channel} />
         <div>
           <strong>{channel.name}</strong>
           {channel.number !== undefined && (

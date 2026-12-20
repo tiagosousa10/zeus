@@ -108,8 +108,8 @@ try {
   // A double click opens the player once; the waiting preview never shrinks it back.
   await page.waitForTimeout(1200);
   const twice = fixture.starts.length;
-  await cards.nth(10).click();
-  await cards.nth(10).click();
+  // The list is virtual: pin the row by name rather than by position.
+  await cards.filter({ hasText: "Canal 10" }).first().dblclick();
   await expect(page.locator(".tv-player:not(.zp--mini)")).toBeVisible();
   await page.waitForTimeout(1200);
   await expect(page.locator(".zp--inline")).toHaveCount(0);
