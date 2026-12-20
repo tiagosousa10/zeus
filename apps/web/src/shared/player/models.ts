@@ -132,3 +132,51 @@ export function channelFromDigits(
   if (byNumber >= 0) return byNumber;
   return wanted >= 1 && wanted <= channels.length ? wanted - 1 : -1;
 }
+
+/** Logo stand-in: «RTP 1» → «R1», «Canal 3» → «C3», a one-word name keeps two letters. */
+export function channelInitials(name: string, number?: number) {
+  const words = name
+    .replace(/^[A-Z]{2,3}\s*[:|]\s*/, "")
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean);
+  const mark =
+    words.length > 1
+      ? words
+          .slice(0, 2)
+          .map((word) => (/^\d+$/.test(word) ? word : word[0]))
+          .join("")
+      : (words[0] ?? "").slice(0, 2);
+  return (mark || (number !== undefined ? String(number) : "TV"))
+    .slice(0, 3)
+    .toUpperCase();
+}
+
+const LANGUAGE_CODE = /^[a-z]{2,3}(-[a-z0-9]{2,8})*$/i;
+let languageNames: Intl.DisplayNames | undefined;
+/** «pt» → «Português»; undefined when the text is not a known language code. */
+export function languageName(code?: string) {
+  const value = code?.trim();
+  if (
+    !value ||
+    !LANGUAGE_CODE.test(value) ||
+    /^(und|mul|zxx|mis)$/i.test(value)
+  )
+    return undefined;
+  try {
+    languageNames ??= new Intl.DisplayNames(["pt-PT"], { type: "language" });
+    const name = languageNames.of(value);
+    if (!name || name.toLowerCase() === value.toLowerCase()) return undefined;
+    return name.charAt(0).toUpperCase() + name.slice(1);
+  } catch {
+    return undefined;
+  }
+}
+/** Streams often label tracks with a bare code; the member reads the language. */
+export const trackLabel = (
+  label: string | undefined,
+  lang: string | undefined,
+  fallback: string,
+) => languageName(label) ?? (label || languageName(lang) || lang || fallback);
+
+export const episodeLabel = (season: number, episode: number, title?: string) =>
+  `T${season}:E${episode}${title ? ` · ${title}` : ""}`;

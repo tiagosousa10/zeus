@@ -7,6 +7,7 @@ import { toggleFavorite } from "../models/helpers";
 import { liveFolders } from "../models/folders";
 import type { TVChannel } from "../models/types";
 import { Icon } from "../../../shared/player/icons";
+import { channelInitials } from "../../../shared/player/models";
 
 const PAGE = 48;
 
@@ -174,7 +175,7 @@ export function PlayerChannels({ onClose }: { onClose: () => void }) {
                     {channel.logo ? (
                       <img src={channel.logo} alt="" />
                     ) : (
-                      channel.name.slice(0, 2).toUpperCase()
+                      channelInitials(channel.name, channel.number)
                     )}
                   </span>
                   <span className="zp-channels__t">

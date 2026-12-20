@@ -17,7 +17,12 @@ import {
   formatTime,
   qualityLabel,
 } from "./models";
-import { formatDelay, type Menu, type PlayerController } from "./usePlayer";
+import {
+  formatDelay,
+  parentMenu,
+  type Menu,
+  type PlayerController,
+} from "./usePlayer";
 import type { TracksController } from "./useTracks";
 import {
   LIMITS,
@@ -65,6 +70,8 @@ export interface ChromeProps {
   online?: OnlineSubtitleQuery;
   /** Buttons placed before Subtitles (episodes, next, record, channels…). */
   actions?: ReactNode;
+  /** Secondary actions grouped under «Mais», which also takes the floating window. */
+  more?: MoreAction[];
   /** Centered overlays: loading, error. */
   status?: ReactNode;
   /** Cards and side panels (up next, channel list). */
@@ -86,6 +93,13 @@ export interface ChromeProps {
   children: ReactNode;
 }
 export type Corner = "br" | "bl" | "tr" | "tl";
+export type MoreAction = {
+  label: string;
+  icon: string;
+  onClick: () => void;
+  pressed?: boolean;
+  record?: boolean;
+};
 
 export function PlayerChrome(props: ChromeProps) {
   const { player, host, chapters = [], tv = false } = props;
@@ -122,6 +136,21 @@ export function PlayerChrome(props: ChromeProps) {
     props.online,
   );
   const fps = useVideoFps(props.video);
+  // Subtitles rise above the controls while they show.
+  const footer = useRef<HTMLElement>(null);
+  const [bar, setBar] = useState(0);
+  useEffect(() => {
+    const element = footer.current;
+    if (!element) return;
+    const observer = new ResizeObserver(() =>
+      setBar(
+        (element.offsetParent?.clientHeight ?? 0) - element.offsetTop + 16,
+      ),
+    );
+    observer.observe(element);
+    if (element.offsetParent) observer.observe(element.offsetParent);
+    return () => observer.disconnect();
+  }, [mini]);
   return (
     <div
       ref={host}
@@ -133,6 +162,7 @@ export function PlayerChrome(props: ChromeProps) {
           ...props.style,
           "--zp-fit": fit.objectFit,
           "--zp-ratio": fit.aspectRatio ?? "auto",
+          "--zp-bar": `${bar}px`,
           ...(mini && (offset.x || offset.y)
             ? { transform: `translate(${offset.x}px, ${offset.y}px)` }
             : {}),
@@ -268,6 +298,7 @@ export function PlayerChrome(props: ChromeProps) {
             />
           )}
           <footer
+            ref={footer}
             className="zp-bottom zp-ui"
             inert={!visible}
             onPointerEnter={() => player.setHovering(true)}
@@ -288,6 +319,26 @@ export function PlayerChrome(props: ChromeProps) {
                 >
                   <Icon name={player.paused ? "play" : "pause"} />
                 </button>
+              )}
+              {player.live && player.zap && (
+                <>
+                  <button
+                    className="zp-ib"
+                    aria-label="Canal anterior"
+                    title="Canal anterior (↑)"
+                    onClick={() => player.zap?.(-1)}
+                  >
+                    <Icon name="up" />
+                  </button>
+                  <button
+                    className="zp-ib"
+                    aria-label="Canal seguinte"
+                    title="Canal seguinte (↓)"
+                    onClick={() => player.zap?.(1)}
+                  >
+                    <Icon name="down" />
+                  </button>
+                </>
               )}
               {!player.live && (
                 <>
@@ -341,7 +392,9 @@ export function PlayerChrome(props: ChromeProps) {
                 />
               </div>
               {player.live ? (
-                <span className="zp-time">{clock(Date.now())}</span>
+                <span className="zp-time zp-time--clock">
+                  {clock(Date.now())}
+                </span>
               ) : (
                 player.duration > 0 && (
                   <button
@@ -377,7 +430,15 @@ export function PlayerChrome(props: ChromeProps) {
                 label="Definições do leitor"
                 icon="settings"
               />
-              {document.pictureInPictureEnabled && (
+              {props.more && (
+                <MenuButton
+                  player={player}
+                  menu="more"
+                  label="Mais"
+                  icon="more"
+                />
+              )}
+              {!props.more && document.pictureInPictureEnabled && (
                 <button
                   className="zp-ib"
                   aria-label={
@@ -657,21 +718,28 @@ function Option({
   chevron,
   onClick,
   hint,
+  icon,
+  className = "",
 }: {
   children: ReactNode;
   value?: ReactNode;
   selected?: boolean;
   chevron?: boolean;
   hint?: ReactNode;
+  /** Leads the row instead of the selection tick. */
+  icon?: string;
+  className?: string;
   onClick: () => void;
 }) {
   return (
     <button
-      className={`zp-opt ${selected ? "is-sel" : ""}`}
+      className={`zp-opt ${selected ? "is-sel" : ""} ${className}`}
       aria-pressed={selected}
       onClick={onClick}
     >
-      <span className="zp-chk">{selected && <Icon name="check" />}</span>
+      <span className="zp-chk">
+        {icon ? <Icon name={icon} /> : selected && <Icon name="check" />}
+      </span>
       <span className="zp-opt__t">
         {children}
         {hint && <small>{hint}</small>}
@@ -698,6 +766,7 @@ const MENU_TITLES: Record<Menu, string> = {
   audio: "Áudio",
   info: "Informação técnica",
   keys: "Atalhos",
+  more: "Mais",
 };
 const speedName = (value: number) =>
   value === 1 ? "Normal" : `${String(value).replace(".", ",")}×`;
@@ -713,14 +782,11 @@ function MenuPanel(
 ) {
   const { player, tracks, menu } = props;
   const root = useRef<HTMLElement>(null);
-  const parent: Menu | null = ["speed", "aspect", "quality", "sleep"].includes(
-    menu,
-  )
-    ? "settings"
-    : menu === "subStyle" || menu === "online"
-      ? "subs"
-      : null;
+  const parent = parentMenu(menu);
   const sub = parent === "settings";
+  // A menu closed under the pointer never sends pointerleave, which would pin the controls.
+  const { setHovering } = player;
+  useEffect(() => () => setHovering(false), [setHovering]);
   useEffect(() => {
     root.current
       ?.querySelector<HTMLButtonElement>(".zp-opt, .zp-step button")
@@ -810,10 +876,10 @@ function MenuPanel(
           <Option onClick={pick(() => player.screenshot(props.title))}>
             Captura de ecrã
           </Option>
-          <Option value="I" onClick={() => player.setMenu("info")}>
+          <Option value={<kbd>I</kbd>} onClick={() => player.setMenu("info")}>
             Informação técnica
           </Option>
-          <Option value="?" onClick={() => player.setMenu("keys")}>
+          <Option value={<kbd>?</kbd>} onClick={() => player.setMenu("keys")}>
             Atalhos de teclado
           </Option>
         </>
@@ -901,7 +967,7 @@ function MenuPanel(
               {track.tag && <span className="zp-flag">{track.tag}</span>}
             </Option>
           ))}
-          {!tracks.subs.length && (
+          {!tracks.subs.length && !player.live && (
             <p className="zp-empty">Este vídeo não tem legendas.</p>
           )}
           {props.online && (
@@ -948,6 +1014,30 @@ function MenuPanel(
           >
             Modo noite
           </Option>
+        </>
+      )}
+      {menu === "more" && (
+        <>
+          {props.more?.map((item) => (
+            <Option
+              key={item.label}
+              icon={item.icon}
+              selected={item.pressed}
+              className={item.record ? "zp-opt--rec" : ""}
+              onClick={pick(item.onClick)}
+            >
+              {item.label}
+            </Option>
+          ))}
+          {document.pictureInPictureEnabled && (
+            <Option
+              icon="pip"
+              selected={player.pip}
+              onClick={pick(() => void player.togglePip())}
+            >
+              {player.pip ? "Sair da janela flutuante" : "Janela flutuante"}
+            </Option>
+          )}
         </>
       )}
       {menu === "subStyle" && <SubtitleStylePanel />}

@@ -86,6 +86,19 @@
 .zp-surface video::-webkit-media-text-track-container {
   transform: translateY(calc(-1 * var(--subtitle-elevation, 0%)));
 }
+/* While the controls show, cues clear them; the member's elevation stays the floor. */
+.zp:not(.is-idle):not(.zp--mini)
+  .zp-surface
+  video::-webkit-media-text-track-container {
+  transform: translateY(
+    calc(-1 * max(var(--subtitle-elevation, 0%), var(--zp-bar, 0px)))
+  );
+}
+@media (prefers-reduced-motion: no-preference) {
+  .zp-surface video::-webkit-media-text-track-container {
+    transition: transform 0.26s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+}
 
 .zp-shade {
   position: absolute;
@@ -432,6 +445,9 @@ button.zp-time:hover {
 .zp-opt.is-sel {
   color: var(--zp-accent);
 }
+.zp-opt--rec .zp-chk {
+  color: #ff5a4e;
+}
 .zp-chk {
   width: 16px;
   flex: none;
@@ -522,8 +538,11 @@ button.zp-time:hover {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
-.zp-keys kbd {
-  font: 600 11px inherit;
+.zp-keys kbd,
+.zp-opt kbd {
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
   padding: 2px 7px;
   border-radius: 6px;
   background: #ffffff1c;
@@ -553,21 +572,51 @@ button.zp-time:hover {
 }
 .zp-number {
   position: absolute;
-  top: 76px;
+  top: 84px;
   right: 26px;
-  font-size: 64px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-shadow: 0 4px 20px #000a;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: min(380px, calc(100% - 24px));
+  padding: 14px 16px;
+  background: var(--zp-glass);
+  backdrop-filter: blur(28px);
+  border: 1px solid var(--zp-line);
+  border-radius: 18px;
+  box-shadow: 0 20px 60px #0007;
 }
-.zp-number small {
-  display: block;
-  font-size: 14px;
-  font-weight: 500;
+.zp-number > b {
+  font-size: 34px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  min-width: 1.6ch;
+  text-align: center;
+}
+.zp-number__t {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.zp-number__t strong {
+  font-size: 16px;
+  font-weight: 650;
+}
+.zp-number__t small {
+  font-size: 12px;
   color: var(--zp-dim);
-  letter-spacing: 0;
+}
+.zp-number__t strong,
+.zp-number__t small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.zp-number__t small b {
+  color: var(--zp-ink);
+  font-weight: 600;
 }
 
 .zp-center {
@@ -645,7 +694,8 @@ button.zp-time:hover {
   flex-wrap: wrap;
   gap: 8px;
 }
-.zp-pill {
+/* Beats `.zp button`, so a button pill matches a link pill. */
+.zp .zp-pill {
   display: inline-block;
   padding: 8px 14px;
   border-radius: 99px;
@@ -655,7 +705,7 @@ button.zp-time:hover {
   color: var(--zp-ink);
   text-decoration: none;
 }
-.zp-pill--primary {
+.zp .zp-pill--primary {
   background: #f5f5f7;
   color: #111;
 }
@@ -814,14 +864,22 @@ button.zp-time:hover {
     display: none;
   }
   .zp-menu,
-  .zp-upnext {
+  .zp-upnext,
+  .zp-number {
     left: 12px;
     right: 12px;
     width: auto;
   }
+  .zp-number {
+    top: 104px;
+  }
   .zp-ib {
-    width: 38px;
-    height: 38px;
+    width: 36px;
+    height: 36px;
+  }
+  /* The guide row already gives the times; the bar stays on one line. */
+  .zp-time--clock {
+    display: none;
   }
   .zp--mini {
     width: 60vw;
@@ -926,7 +984,8 @@ button.zp-time:hover {
   display: grid;
   gap: 4px;
 }
-.zp-channels button {
+/* Only the channel itself; the favourite star beside it keeps its icon size. */
+.zp-channels li > button:first-child {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -935,11 +994,11 @@ button.zp-time:hover {
   border-radius: 12px;
   text-align: left;
 }
-.zp-channels button:hover,
-.zp-channels button[aria-pressed="true"] {
+.zp-channels li > button:first-child:hover,
+.zp-channels li > button:first-child[aria-pressed="true"] {
   background: #ffffff14;
 }
-.zp-channels button[aria-pressed="true"] strong {
+.zp-channels li > button:first-child[aria-pressed="true"] strong {
   color: var(--zp-accent);
 }
 .zp-channels .zp-logo {

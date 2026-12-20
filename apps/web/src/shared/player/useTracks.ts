@@ -11,6 +11,7 @@ import {
   recallTrack,
   rememberTrack,
   shiftCue,
+  trackLabel,
   type TrackChoice,
   type TrackChoices,
 } from "./models";
@@ -94,12 +95,12 @@ export function useTracks({
     const audioList: Track[] = player?.audioTracks.length
       ? player.audioTracks.map((t, id) => ({
           id,
-          label: t.name || t.lang || `Faixa ${id + 1}`,
+          label: trackLabel(t.name, t.lang, `Faixa ${id + 1}`),
           lang: t.lang,
         }))
       : Array.from(element.audioTracks ?? []).map((t, id) => ({
           id,
-          label: t.label || t.language || `Faixa ${id + 1}`,
+          label: trackLabel(t.label, t.language, `Faixa ${id + 1}`),
           lang: t.language,
         }));
     setAudio(audioList);
@@ -112,7 +113,7 @@ export function useTracks({
     setSubs(
       text.map((t, id) => ({
         id,
-        label: t.label || t.language || `Legenda ${id + 1}`,
+        label: trackLabel(t.label, t.language, `Legenda ${id + 1}`),
         lang: t.language,
         tag: tagOf(t),
       })),
