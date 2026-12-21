@@ -84,7 +84,9 @@ export function streamFacts(stream: Stream) {
   ]
     .filter(Boolean)
     .join(" ");
-  const quality = text.match(/\b(2160p|1080p|720p|480p|4k)\b/i)?.[0] ?? "";
+  const quality = (
+    text.match(/\b(2160p|1080p|720p|480p|4k)\b/i)?.[0] ?? ""
+  ).replace(/^4k$/i, "4K");
   const sizeMatch = text.match(/([\d.]+)\s*(GB|MB)\b/i);
   const seedersMatch = text.match(/(?:👤|👥|seeders?[:\s]*)\s*(\d+)/i);
   return {
@@ -110,6 +112,34 @@ export function streamFacts(stream: Stream) {
     cached: /(?:\[RD\+\]|\[AD\+\]|\[PM\+\]|⚡|cached|em cache)/i.test(text),
   };
 }
+export const genreName = (genre: string) =>
+  ({
+    Action: "Acção",
+    Adventure: "Aventura",
+    Animation: "Animação",
+    Biography: "Biografia",
+    Comedy: "Comédia",
+    Crime: "Crime",
+    Documentary: "Documentário",
+    Drama: "Drama",
+    Family: "Família",
+    Fantasy: "Fantasia",
+    "Game-Show": "Concursos",
+    History: "História",
+    Horror: "Terror",
+    Music: "Música",
+    Musical: "Musical",
+    Mystery: "Mistério",
+    News: "Notícias",
+    "Reality-TV": "Reality TV",
+    Romance: "Romance",
+    "Sci-Fi": "Ficção científica",
+    Sport: "Desporto",
+    "Talk-Show": "Talk-show",
+    Thriller: "Thriller",
+    War: "Guerra",
+    Western: "Western",
+  })[genre] || genre;
 export function safeMediaURL(value?: string) {
   if (!value) return undefined;
   try {

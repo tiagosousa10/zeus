@@ -26,6 +26,21 @@ export async function catalog(
     .filter((item) => item.id && item.name)
     .map((item) => ({ ...item, type }));
 }
+/** Genres the catalogue itself offers for the «top» list, in its order. */
+export async function catalogGenres(type: MediaType, signal?: AbortSignal) {
+  const { catalogs } = await get<{
+    catalogs?: {
+      type: string;
+      id: string;
+      extra?: { name: string; options?: string[] }[];
+    }[];
+  }>("/manifest.json", signal);
+  return (
+    catalogs
+      ?.find((item) => item.type === type && item.id === "top")
+      ?.extra?.find((item) => item.name === "genre")?.options ?? []
+  );
+}
 export async function metadata(
   type: MediaType,
   id: string,

@@ -123,6 +123,7 @@ try {
 
   // Sources: the same film in another list, chosen by hand.
   await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Mais", exact: true }).click();
   await page.getByRole("button", { name: "Fontes", exact: true }).click();
   const sources = page.getByRole("region", { name: "Fontes" });
   await expect(sources.getByText("Viagem")).toBeVisible();

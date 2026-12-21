@@ -28,6 +28,7 @@ export function TVApp({ modules = {} }: { modules?: TVModules }) {
   const sections = (["live", "series", "movie"] as const).filter(
     (s) => tv.summary?.sections[s] && (s === "live" || modules.catalog),
   );
+  const showDownloads = downloads.enabled && !!modules.catalog;
   return (
     <div className="tv-app">
       <Nav
@@ -35,62 +36,72 @@ export function TVApp({ modules = {} }: { modules?: TVModules }) {
         className="tv-header"
         onTVSettings={tv.openLists}
         sections={
-          <nav
-            className="tv-capsule tv-sections app-header-sections"
-            aria-label="Secções da TV"
-          >
-            {sections.map((s) => (
-              <button
-                key={s}
-                aria-current={
-                  tv.section === s && !tv.view.downloads ? "page" : undefined
-                }
-                onClick={() => tv.setSection(s)}
-              >
-                {sectionNames[s]}
-              </button>
-            ))}
-            {downloads.enabled && modules.catalog && (
-              <button
-                aria-current={tv.view.downloads ? "page" : undefined}
-                onClick={() =>
-                  tv.navigate({ section: tv.section, downloads: true })
-                }
-              >
-                ⬇ Downloads
-              </button>
-            )}
-          </nav>
+          // One section alone is not a choice.
+          sections.length + (showDownloads ? 1 : 0) > 1 ? (
+            <nav
+              className="tv-capsule tv-sections app-header-sections"
+              aria-label="Secções da TV"
+            >
+              {sections.map((s) => (
+                <button
+                  key={s}
+                  aria-current={
+                    tv.section === s && !tv.view.downloads ? "page" : undefined
+                  }
+                  onClick={() => tv.setSection(s)}
+                >
+                  {sectionNames[s]}
+                </button>
+              ))}
+              {showDownloads && (
+                <button
+                  aria-current={tv.view.downloads ? "page" : undefined}
+                  onClick={() =>
+                    tv.navigate({ section: tv.section, downloads: true })
+                  }
+                >
+                  ⬇ Downloads
+                </button>
+              )}
+            </nav>
+          ) : (
+            <></>
+          )
         }
       />
       <main className="tv-main">
-        {modules.guide && tv.section === "live" && !tv.view.detailId && (
-          <div className="tv-toolbar tv-view-switch">
-            <button
-              aria-pressed={!tv.view.guide && !tv.view.recordings}
-              onClick={() => tv.navigate({ section: "live" })}
-            >
-              Portais
-            </button>
-            <button
-              aria-pressed={!!tv.view.guide}
-              onClick={() => tv.navigate({ section: "live", guide: true })}
-            >
-              Guia
-            </button>
-            <button
-              aria-pressed={!!tv.view.recordings}
-              onClick={() => tv.navigate({ section: "live", recordings: true })}
-            >
-              Gravações
-            </button>
-            <button
-              onClick={() => tv.navigate({ section: "live", multi: true })}
-            >
-              Multi-ecrã
-            </button>
-          </div>
-        )}
+        {modules.guide &&
+          tv.list &&
+          tv.section === "live" &&
+          !tv.view.detailId && (
+            <div className="tv-toolbar tv-view-switch">
+              <button
+                aria-pressed={!tv.view.guide && !tv.view.recordings}
+                onClick={() => tv.navigate({ section: "live" })}
+              >
+                Pastas
+              </button>
+              <button
+                aria-pressed={!!tv.view.guide}
+                onClick={() => tv.navigate({ section: "live", guide: true })}
+              >
+                Guia
+              </button>
+              <button
+                aria-pressed={!!tv.view.recordings}
+                onClick={() =>
+                  tv.navigate({ section: "live", recordings: true })
+                }
+              >
+                Gravações
+              </button>
+              <button
+                onClick={() => tv.navigate({ section: "live", multi: true })}
+              >
+                Multi-ecrã
+              </button>
+            </div>
+          )}
         {tv.error && <p role="alert">{tv.error}</p>}
         {tv.loading ? (
           <Skeleton />
@@ -99,16 +110,19 @@ export function TVApp({ modules = {} }: { modules?: TVModules }) {
             Recarrega a página para tentar de novo.
           </EmptyState>
         ) : !tv.list ? (
-          <EmptyState
-            title="Abre os teus portais"
-            action={
+          <div className="tv-no-lists">
+            <img src="/art/img/zeus-6.webp" alt="" />
+            <div>
+              <h1>Liga a tua lista IPTV</h1>
+              <p>
+                Junta a lista do teu fornecedor para veres aqui os teus canais,
+                filmes e séries.
+              </p>
               <button className="tv-primary" onClick={tv.openLists}>
                 Adicionar lista IPTV
               </button>
-            }
-          >
-            Liga a tua lista para descobrir os teus canais, filmes e séries.
-          </EmptyState>
+            </div>
+          </div>
         ) : tv.summaryQuery.isPending ? (
           <Skeleton />
         ) : tv.summaryQuery.error ? (
@@ -120,7 +134,8 @@ export function TVApp({ modules = {} }: { modules?: TVModules }) {
               </button>
             }
           >
-            Verifica a ligação ao fornecedor e tenta novamente.
+            {tv.summaryQuery.error.message} Verifica a ligação ao fornecedor e
+            tenta novamente.
           </EmptyState>
         ) : tv.view.detailId && modules.detail ? (
           modules.detail

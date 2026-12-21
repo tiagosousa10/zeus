@@ -193,6 +193,7 @@ try {
     "http://127.0.0.1:5199/tv#section=live&category=pt&play=9&name=Canal%209",
   );
   await expect(page.locator(".tv-player")).toBeVisible();
+  await page.getByRole("button", { name: "Mais", exact: true }).click();
   await page.getByRole("button", { name: "Abrir em multi-ecrã" }).click();
   await expect(multi(page)).toBeVisible();
   // It goes straight to the grid, on the first screen, beside the saved ones.

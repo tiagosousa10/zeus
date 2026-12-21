@@ -77,6 +77,7 @@ try {
   await expect(page.locator(".tv-player")).toBeVisible();
 
   // Catch-up from the player: a past programme opens from its start.
+  await page.getByRole("button", { name: "Mais", exact: true }).click();
   await page.getByRole("button", { name: "Ver de novo", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: /Ver de novo/ });
   await expect(
@@ -104,6 +105,7 @@ try {
   await expect(page.getByText("Em direto", { exact: true })).toBeVisible();
 
   // Start over: the programme on air, from its beginning.
+  await page.getByRole("button", { name: "Mais", exact: true }).click();
   await page
     .getByRole("button", { name: "Ver desde o início", exact: true })
     .click();
@@ -111,11 +113,13 @@ try {
   await page.getByRole("button", { name: "● Voltar ao direto" }).click();
 
   // Recording from the player, then stopping it.
+  await page.getByRole("button", { name: "Mais", exact: true }).click();
   await page.getByRole("button", { name: "Gravar", exact: true }).click();
   await expect.poll(() => fixture.recordings.length).toBe(1);
   assert.equal(fixture.recordings[0].channelId, "0");
   await expect(page.getByText(/^A gravar · /)).toBeVisible();
   await page.screenshot({ path: `${shots}/recording.png` });
+  await page.getByRole("button", { name: "Mais", exact: true }).click();
   await page
     .getByRole("button", { name: "Parar gravação", exact: true })
     .click();
@@ -130,7 +134,7 @@ try {
     .first()
     .click();
   const info = page.getByRole("region", { name: "Programa seleccionado" });
-  await info.getByRole("button", { name: "● Gravar" }).click();
+  await info.getByRole("button", { name: "Gravar" }).click();
   await expect.poll(() => fixture.recordings.length).toBe(2);
   const scheduled = fixture.recordings[1];
   assert.equal(scheduled.status, "scheduled");

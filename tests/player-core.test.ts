@@ -4,6 +4,10 @@ import {
   aspectStyle,
   canResume,
   channelFromDigits,
+  channelInitials,
+  episodeLabel,
+  languageName,
+  trackLabel,
   nextAspect,
   qualityLabel,
   rememberTrack,
@@ -13,6 +17,7 @@ import {
   type TrackChoices,
 } from "../apps/web/src/shared/player/models";
 import { PlaybackRecovery } from "../apps/web/src/shared/player/recovery";
+import { parentMenu } from "../apps/web/src/shared/player/usePlayer";
 
 test("resume only between 10 s and 95 %", () => {
   assert.equal(canResume(5, 1000), false);
@@ -92,4 +97,37 @@ test("recovery honours a custom budget for VOD", () => {
   }
   assert.equal(recovery.fail(), false);
   assert.deepEqual(delays, [2000, 4000, 8000]);
+});
+
+test("channels without a logo show initials per word", () => {
+  assert.equal(channelInitials("RTP 1"), "R1");
+  assert.equal(channelInitials("Canal 3"), "C3");
+  assert.equal(channelInitials("SIC Notícias"), "SN");
+  assert.equal(channelInitials("PT: RTP 2"), "R2");
+  assert.equal(channelInitials("CNN"), "CN");
+  assert.equal(channelInitials("", 7), "7");
+});
+
+test("bare language codes become language names", () => {
+  assert.equal(languageName("pt"), "Português");
+  assert.equal(languageName("eng"), "Inglês");
+  assert.equal(languageName("und"), undefined);
+  assert.equal(languageName("English"), undefined);
+  assert.equal(trackLabel("en", "en", "Faixa 1"), "Inglês");
+  assert.equal(trackLabel("Comentário", "pt", "Faixa 1"), "Comentário");
+  assert.equal(trackLabel("", "por", "Faixa 1"), "Português");
+  assert.equal(trackLabel(undefined, undefined, "Faixa 1"), "Faixa 1");
+});
+
+test("episodes share one label format", () => {
+  assert.equal(episodeLabel(1, 2, "Piloto"), "T1:E2 · Piloto");
+  assert.equal(episodeLabel(3, 10), "T3:E10");
+});
+
+test("Esc in a sub-menu returns to its parent", () => {
+  assert.equal(parentMenu("online"), "subs");
+  assert.equal(parentMenu("subStyle"), "subs");
+  assert.equal(parentMenu("speed"), "settings");
+  assert.equal(parentMenu("subs"), null);
+  assert.equal(parentMenu("more"), null);
 });

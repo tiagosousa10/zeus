@@ -14,6 +14,7 @@ import {
   signOut,
 } from "../services/entry";
 import { useSession } from "../../../shared/hooks/session";
+import { enterHome } from "../../shell/components/AppPreferences";
 import gsap from "gsap";
 import "../styles/entry.css";
 export default function Entry() {
@@ -188,7 +189,7 @@ export default function Entry() {
       return;
     if (!user.twoFactorEnabled) setStage("enroll");
     else if (!user.twoFactorVerified) setStage("verify");
-    else location.replace("/portal");
+    else enterHome(true);
   }, [user, token, stage]);
   useEffect(() => {
     if (uri)
@@ -237,7 +238,7 @@ export default function Entry() {
           else {
             await refresh();
             const s = await authenticationState();
-            if (s.user?.twoFactorVerified) location.href = "/portal";
+            if (s.user?.twoFactorVerified) enterHome();
             else setStage(s.user?.twoFactorEnabled ? "verify" : "enroll");
           }
         }
@@ -248,7 +249,8 @@ export default function Entry() {
       } else {
         await verifyTwoFactor(recovery, stage, code);
         await refresh();
-        location.href = stage === "enroll" ? "/onboarding" : "/portal";
+        if (stage === "enroll") location.href = "/onboarding";
+        else enterHome();
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Não foi possível entrar.");

@@ -26,8 +26,16 @@ export type Menu =
   | "info"
   | "keys"
   | "subStyle"
-  | "online";
+  | "online"
+  | "more";
 export type Sleep = { endsAt: number } | "end" | null;
+
+/** Where Back or Esc leads from a sub-menu; top-level menus close. */
+export function parentMenu(menu: Menu): Menu | null {
+  if (["speed", "aspect", "quality", "sleep"].includes(menu)) return "settings";
+  if (menu === "subStyle" || menu === "online") return "subs";
+  return null;
+}
 
 export interface PlayerOptions {
   video: RefObject<HTMLVideoElement | null>;
@@ -87,6 +95,7 @@ export function usePlayer(options: PlayerOptions) {
   const hideTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const osdTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const clickTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const keyboardInput = useRef(false);
   const audioGraph = useRef<{
     context: AudioContext;
     compressor: DynamicsCompressorNode;
@@ -103,8 +112,11 @@ export function usePlayer(options: PlayerOptions) {
     setVisible(true);
     clearTimeout(hideTimer.current);
     const hide = () => {
-      // Keyboard users keep the controls while focus sits on them.
-      if (opts.current.host.current?.querySelector(".zp-ui:focus-within"))
+      // Only keyboard users keep the controls while focus sits on them; a mouse click does not.
+      if (
+        keyboardInput.current &&
+        opts.current.host.current?.querySelector(".zp-ui:focus-within")
+      )
         hideTimer.current = setTimeout(hide, 1000);
       else setVisible(false);
     };
@@ -112,6 +124,16 @@ export function usePlayer(options: PlayerOptions) {
       hide,
       opts.current.settings.controlsHideSeconds * 1000,
     );
+  }, []);
+  useEffect(() => {
+    const keyboard = () => (keyboardInput.current = true);
+    const pointer = () => (keyboardInput.current = false);
+    document.addEventListener("keydown", keyboard, true);
+    document.addEventListener("pointerdown", pointer, true);
+    return () => {
+      document.removeEventListener("keydown", keyboard, true);
+      document.removeEventListener("pointerdown", pointer, true);
+    };
   }, []);
   useEffect(
     () => () => {
@@ -281,9 +303,7 @@ export function usePlayer(options: PlayerOptions) {
       // player) and dialogs portalled to <body> stay on screen.
       void document.documentElement
         .requestFullscreen?.()
-        .catch(() =>
-          flash("O ecrã inteiro não está disponível neste browser."),
-        );
+        .catch(() => flash("O ecrã inteiro não está disponível agora."));
   }, [flash]);
   const togglePip = useCallback(async () => {
     const element = video.current;
@@ -331,7 +351,7 @@ export function usePlayer(options: PlayerOptions) {
       setNight(enable);
       flash(enable ? "Modo noite ligado" : "Modo noite desligado");
     } catch {
-      flash("O modo noite não está disponível neste browser.");
+      flash("O modo noite não está disponível para este vídeo.");
     }
   }, [video, night, flash]);
   useEffect(
@@ -401,15 +421,10 @@ export function usePlayer(options: PlayerOptions) {
     [wake],
   );
   const closeMenu = useCallback(() => {
-    setMenu((old) =>
-      old === "speed" ||
-      old === "aspect" ||
-      old === "quality" ||
-      old === "sleep"
-        ? "settings"
-        : null,
-    );
-  }, []);
+    // Keep the bar up so focus can return to the button that opened the menu.
+    wake();
+    setMenu((old) => (old ? parentMenu(old) : null));
+  }, [wake]);
 
   // Single click pauses after a short wait so a double click can claim fullscreen.
   const surfaceClick = useCallback(
@@ -551,7 +566,10 @@ export function usePlayer(options: PlayerOptions) {
           flash(
             tracks.activeSub >= 0 ? "Legendas desligadas" : "Legendas ligadas",
           );
-        else flash("Sem legendas neste vídeo");
+        else
+          flash(
+            o.live ? "Sem legendas neste canal" : "Sem legendas neste vídeo",
+          );
         return;
       }
       if ((lower === "z" || lower === "x") && o.tracks.activeSub >= 0) {
@@ -692,6 +710,10 @@ export function usePlayer(options: PlayerOptions) {
     fullscreen,
     videoSize,
     live,
+    /** Channel up/down through the owner's debounced zapping. */
+    zap: options.onChannel
+      ? (delta: 1 | -1) => opts.current.onChannel?.(delta)
+      : undefined,
     flash,
     wake,
     hide: () => {

@@ -29,13 +29,7 @@ export function Nav({
   onTVSettings?: () => void;
   className?: string;
 } = {}) {
-  const { user } = useSession();
-  const host = useRef<HTMLElement>(null);
-  const [open, setOpen] = useState<"menu" | null>(null);
-  const status = useMotorStatus();
-  const motor = status === null ? "busy" : status ? "ok" : "off";
   const [hash, setHash] = useState(location.hash);
-  const [signOutError, setSignOutError] = useState("");
   const tv = module ? module === "tv" : location.pathname === "/tv";
   const active = tv ? "tv" : "cinema";
   const page = tv
@@ -57,26 +51,79 @@ export function Nav({
         ["explorar", "Explorar", "/explorar"],
         ["lista", "A minha lista", "/cinema#lista"],
       ];
+  useEffect(() => {
+    const changeHash = () => setHash(location.hash);
+    addEventListener("hashchange", changeHash);
+    return () => removeEventListener("hashchange", changeHash);
+  }, []);
+  return (
+    <AppHeader
+      module={active}
+      className={className}
+      sections={
+        sections ?? (
+          <nav
+            className="z-tabs z-nav__links app-header-sections"
+            aria-label={`Secções de ${tv ? "TV" : "Cinema"}`}
+          >
+            {links.map(([key, label, href]) => (
+              <a
+                key={key}
+                href={href}
+                aria-current={page === key ? "page" : undefined}
+              >
+                {label}
+              </a>
+            ))}
+          </nav>
+        )
+      }
+      tools={
+        <AccountTools
+          page={page}
+          className={tv ? "tv-header-tools" : ""}
+          onTVSettings={onTVSettings}
+        />
+      }
+    />
+  );
+}
+
+/** Search, Motor state and the account menu; the Portal shows them without the module header. */
+export function AccountTools({
+  page,
+  className = "",
+  onTVSettings,
+}: {
+  page: string;
+  className?: string;
+  onTVSettings?: () => void;
+}) {
+  const { user } = useSession();
+  const host = useRef<HTMLDivElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState<"menu" | null>(null);
+  const status = useMotorStatus();
+  const motor = status === null ? "busy" : status ? "ok" : "off";
+  const [signOutError, setSignOutError] = useState("");
+  const onPortal = page === "portal";
   const motorLabel = {
     ok: "Motor ligado",
     busy: "Motor a arrancar",
     off: "Motor desligado",
   }[motor];
   useEffect(() => {
-    const changeHash = () => setHash(location.hash);
     const outside = (event: PointerEvent) => {
-      if (!host.current?.contains(event.target as Node)) setOpen(null);
+      const target = event.target as Node;
+      if (!host.current?.contains(target) && !menu.current?.contains(target))
+        setOpen(null);
     };
-    addEventListener("hashchange", changeHash);
     document.addEventListener("pointerdown", outside);
-    return () => {
-      removeEventListener("hashchange", changeHash);
-      document.removeEventListener("pointerdown", outside);
-    };
+    return () => document.removeEventListener("pointerdown", outside);
   }, []);
   useEffect(() => {
     if (!open) return;
-    const panel = host.current?.querySelector<HTMLElement>("#z-nav-menu");
+    const panel = menu.current;
     panel?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
     const tween =
       panel && !matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -101,52 +148,29 @@ export function Nav({
     };
   }, [open]);
   return (
-    <AppHeader
-      module={active}
-      className={className}
-      ref={host}
-      sections={
-        sections ?? (
-          <nav
-            className="z-tabs z-nav__links app-header-sections"
-            aria-label={`Secções de ${tv ? "TV" : "Cinema"}`}
-          >
-            {links.map(([key, label, href]) => (
-              <a
-                key={key}
-                href={href}
-                aria-current={page === key ? "page" : undefined}
-              >
-                {label}
-              </a>
-            ))}
-          </nav>
-        )
-      }
-      tools={
-        <div
-          className={`z-nav__end app-header-tools ${tv ? "tv-header-tools" : ""}`}
+    <>
+      <div ref={host} className={`z-nav__end app-header-tools ${className}`}>
+        <button
+          className="z-icon-btn app-header-search"
+          type="button"
+          data-nav-search
+          aria-label="Pesquisar"
+          aria-haspopup="dialog"
+          onClick={openUniversalSearch}
         >
-          <button
-            className="z-icon-btn app-header-search"
-            type="button"
-            data-nav-search
-            aria-label="Pesquisar"
-            aria-haspopup="dialog"
-            onClick={openUniversalSearch}
-          >
-            <SearchIcon />
-            <span>Pesquisar</span>
-            <kbd>⌘K</kbd>
-          </button>
-          <a
-            className="z-status"
-            href="/estados"
-            data-state={motor}
-            aria-live="polite"
-          >
-            {motorLabel}
-          </a>
+          <SearchIcon />
+          <span>Pesquisar</span>
+          <kbd>⌘K</kbd>
+        </button>
+        <a
+          className="z-status"
+          href="/estados"
+          data-state={motor}
+          aria-live="polite"
+        >
+          {motorLabel}
+        </a>
+        {!onPortal && (
           <a
             className="z-icon-btn z-nav__portal"
             href="/portal"
@@ -178,33 +202,33 @@ export function Nav({
               ))}
             </svg>
           </a>
-          <button
-            className="z-avatar"
-            type="button"
-            data-nav-menu
-            aria-haspopup="menu"
-            aria-expanded={open === "menu"}
-            aria-controls="z-nav-menu"
-            aria-label={`Menu da conta, ${user?.name || ""}`}
-            onClick={() => setOpen(open === "menu" ? null : "menu")}
-            onKeyDown={(e) => {
-              if (e.key === "ArrowDown") {
-                e.preventDefault();
-                setOpen("menu");
-              }
-            }}
-          >
-            {user?.name
-              .split(/\s+/)
-              .map((w) => w[0])
-              .join("")
-              .slice(0, 2)
-              .toUpperCase() || "Ζ"}
-          </button>
-        </div>
-      }
-    >
+        )}
+        <button
+          className="z-avatar"
+          type="button"
+          data-nav-menu
+          aria-haspopup="menu"
+          aria-expanded={open === "menu"}
+          aria-controls="z-nav-menu"
+          aria-label={`Menu da conta, ${user?.name || ""}`}
+          onClick={() => setOpen(open === "menu" ? null : "menu")}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowDown") {
+              e.preventDefault();
+              setOpen("menu");
+            }
+          }}
+        >
+          {user?.name
+            .split(/\s+/)
+            .map((w) => w[0])
+            .join("")
+            .slice(0, 2)
+            .toUpperCase() || "Ζ"}
+        </button>
+      </div>
       <div
+        ref={menu}
         className="z-menu"
         id="z-nav-menu"
         role="menu"
@@ -257,7 +281,7 @@ export function Nav({
           ["conta", "Conta"],
           ["addons", "Add-ons"],
           ...(user?.role === "admin" ? [["admin", "Administração"]] : []),
-          ["portal", "Portal"],
+          ...(onPortal ? [] : [["portal", "Portal"]]),
         ].map(([key, label]) => (
           <a
             className="z-menu__item"
@@ -292,6 +316,6 @@ export function Nav({
           </p>
         )}
       </div>
-    </AppHeader>
+    </>
   );
 }

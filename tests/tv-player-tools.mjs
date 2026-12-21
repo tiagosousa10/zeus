@@ -78,13 +78,18 @@ try {
     const before = await page.evaluate(() => window.qualityReads);
     await page.waitForTimeout(1100);
     assert.equal(await page.evaluate(() => window.qualityReads), before);
+    const more = page.getByRole("button", { name: "Mais", exact: true });
+    await more.click();
     await page
       .getByRole("button", { name: "Janela flutuante", exact: true })
       .click();
+    await more.click();
     await expect(
       page.getByRole("button", { name: "Sair da janela flutuante" }),
     ).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("Escape");
     await page.evaluate(() => document.exitPictureInPicture());
+    await more.click();
     await expect(
       page.getByRole("button", { name: "Janela flutuante", exact: true }),
     ).toHaveAttribute("aria-pressed", "false");
@@ -107,6 +112,7 @@ try {
     await page.evaluate(() => {
       window.pipRejected = false;
     });
+    await more.click();
     await page
       .getByRole("button", { name: "Janela flutuante", exact: true })
       .click();
@@ -120,9 +126,11 @@ try {
       "closing options and opening tracks keeps PiP active",
     );
     await page.keyboard.press("Escape");
+    await more.click();
     await expect(
       page.getByRole("button", { name: "Sair da janela flutuante" }),
     ).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("Escape");
     await page
       .getByRole("button", { name: "Voltar (continua a tocar)" })
       .click();

@@ -66,3 +66,17 @@ export function mergeGuideWindows(grids: GuideGrid[]): GuideGrid {
     }),
   };
 }
+
+/** Left and width, in % of the day, of a programme cut to the visible window. */
+export function guideBlock(
+  programme: { start: number; stop: number },
+  from: number,
+  to: number,
+) {
+  const start = Math.min(to, Math.max(from, programme.start));
+  const stop = Math.min(to, Math.max(start, programme.stop));
+  return {
+    left: ((start - from) / (to - from)) * 100,
+    width: ((stop - start) / (to - from)) * 100,
+  };
+}

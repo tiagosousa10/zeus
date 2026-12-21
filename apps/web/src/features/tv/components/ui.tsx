@@ -1,14 +1,10 @@
 import { clock } from "../../../shared/models/settings";
 import { ZeusLoader } from "../../../shared/components/ZeusLoader";
-import {
-  useEffect,
-  useId,
-  useRef,
-  type ReactNode,
-  type CSSProperties,
-} from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { TVChannel, Programme } from "../models/types";
+import { airedRatio } from "../models/live-list";
+import { channelInitials } from "../../../shared/player/models";
 const modalStack: HTMLElement[] = [];
 let restoreDocumentOverflow = () => {};
 export function lockDocumentScroll() {
@@ -151,7 +147,6 @@ export function EmptyState({
 }) {
   return (
     <div className="tv-empty">
-      <span className="tv-eyebrow">ZEUS · TV</span>
       <h2>{title}</h2>
       {children && <p>{children}</p>}
       {action}
@@ -209,12 +204,6 @@ export function ChannelCard({
   selected?: boolean;
   number?: number;
 }) {
-  const ratio = now
-    ? Math.min(
-        1,
-        Math.max(0, (Date.now() - now.start) / (now.stop - now.start)),
-      )
-    : 0;
   return (
     <article
       className={
@@ -230,35 +219,26 @@ export function ChannelCard({
         {number !== undefined && (
           <span className="tv-channel-number">{number}</span>
         )}
-        <span className="tv-logo">
-          {channel.logo ? (
-            <img
-              src={channel.logo}
-              alt=""
-              loading="lazy"
-              onError={(e) => {
-                e.currentTarget.style.display = "none";
-              }}
-            />
-          ) : (
-            channel.name.slice(0, 3)
+        <ChannelLogo channel={channel} />
+        <span className="tv-channel-text">
+          <strong>{channel.name}</strong>
+          <span className="tv-channel-programme" title={now?.title}>
+            {now?.title || "Sem guia"}
+          </span>
+          {now && (
+            <span className="tv-channel-progress" aria-hidden="true">
+              <i style={{ width: `${airedRatio(now, Date.now()) * 100}%` }} />
+            </span>
+          )}
+          {next && (
+            <small className="tv-channel-next" title={next.title}>
+              {clock(next.start)} · A seguir: {next.title}
+            </small>
           )}
         </span>
-        <span
-          className="tv-ring"
-          style={{ "--progress": `${ratio * 360}deg` } as CSSProperties}
-        >
-          {now ? `${Math.round(ratio * 100)}%` : "—"}
+        <span className="tv-channel-hint" aria-hidden="true">
+          <kbd>↵</kbd> Ecrã inteiro
         </span>
-        <strong>{channel.name}</strong>
-        <span className="tv-channel-programme" title={now?.title}>
-          {now?.title || "Sem guia"}
-        </span>
-        {next && (
-          <small className="tv-channel-next" title={next.title}>
-            {clock(next.start)} · {next.title}
-          </small>
-        )}
       </button>
       <button
         className="tv-favorite"
@@ -279,6 +259,24 @@ export function ChannelCard({
         </button>
       )}
     </article>
+  );
+}
+/** The channel's logo, or its initials when it has none or it fails to load. */
+export function ChannelLogo({ channel }: { channel: TVChannel }) {
+  const [broken, setBroken] = useState(false);
+  return (
+    <span className="tv-logo">
+      {channel.logo && !broken ? (
+        <img
+          src={channel.logo}
+          alt=""
+          loading="lazy"
+          onError={() => setBroken(true)}
+        />
+      ) : (
+        channelInitials(channel.name, channel.number)
+      )}
+    </span>
   );
 }
 export function Skeleton() {

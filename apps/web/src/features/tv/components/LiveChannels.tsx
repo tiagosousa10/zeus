@@ -1,10 +1,23 @@
-import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTV } from "../hooks/state";
 import { tvAPI, tvKeys } from "../services/data";
-import type { CategoryView, TVChannel } from "../models/types";
-import { ChannelCard, EmptyState, Skeleton } from "./ui";
+import type { CategoryView, Page, TVChannel } from "../models/types";
+import { ChannelCard, EmptyState, Skeleton, hasOpenModal } from "./ui";
 import { toggleFavorite, toggleHiddenItem } from "../models/helpers";
+import {
+  PAGE_SIZE,
+  pagesForRows,
+  rowForNumber,
+  visibleRows,
+} from "../models/live-list";
+import { isTyping } from "../../../shared/navigation/spatial";
 import {
   LIVE_SORTS,
   type LiveSort,
@@ -15,6 +28,12 @@ const SORT_NAMES: Record<LiveSort, string> = {
   number: "Número",
   recent: "Vistos recentemente",
   popular: "Mais vistos",
+};
+const STEPS: Record<string, number> = {
+  ArrowDown: 1,
+  ArrowRight: 1,
+  ArrowUp: -1,
+  ArrowLeft: -1,
 };
 export function LiveChannels({
   category,
@@ -27,9 +46,10 @@ export function LiveChannels({
   onSelect?: (channel: TVChannel) => void;
 }) {
   const tv = useTV();
-  const [page, setPage] = useState(0),
-    [filter, setFilter] = useState("Todos"),
-    [hidden, setHidden] = useState<TVChannel | null>(null);
+  const client = useQueryClient();
+  const [filter, setFilter] = useState("Todos"),
+    [hidden, setHidden] = useState<TVChannel | null>(null),
+    [digits, setDigits] = useState("");
   const sort = tv.prefs.liveSort ?? "default";
   useEffect(() => {
     if (!hidden) return;
@@ -41,15 +61,14 @@ export function LiveChannels({
       .updatePrefs((p) => toggleHiddenItem(p, "live", channel.id))
       .then(() => setHidden(channel))
       .catch(() => {});
-  const query = useQuery({
-    queryKey: tvKeys.page(
-      tv.listId,
-      "live",
-      category.id,
-      page,
-      tv.visibility + "|" + filter + "|" + sort,
-    ),
-    queryFn: ({ signal }) =>
+  const favorite = (channel: TVChannel) =>
+    void tv
+      .updatePrefs((p) => toggleFavorite(p, "live", channel.id))
+      .catch(() => {});
+  const filters = tv.visibility + "|" + filter + "|" + sort;
+  const pageQuery = (page: number) => ({
+    queryKey: tvKeys.page(tv.listId, "live", category.id, page, filters),
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
       tvAPI.page<TVChannel>(tv.listId, "live", category.id, page, signal, {
         sort,
         favorites: filter === "Favoritos",
@@ -57,22 +76,217 @@ export function LiveChannels({
       }),
     retry: false,
   });
+  const query = useQuery(pageQuery(0));
   const epg = useQuery({
     queryKey: ["tv", tv.listId, "now", category.id, tv.visibility],
     queryFn: ({ signal }) => tvAPI.now(tv.listId, category.id, signal),
     retry: false,
     refetchInterval: 60000,
   });
-  const items = query.data?.items || [],
-    tags = query.data?.tags || [...new Set(items.flatMap((c) => c.tags))];
+  const total = query.data?.total ?? 0;
+
+  const scroller = useRef<HTMLDivElement>(null);
+  const [viewport, setViewport] = useState({ top: 0, height: 600, row: 84 });
+  const measure = useCallback(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const row =
+      parseFloat(getComputedStyle(el).getPropertyValue("--tv-row")) || 84;
+    setViewport({ top: el.scrollTop, height: el.clientHeight, row });
+  }, []);
+  const hasRows = total > 0;
+  useLayoutEffect(() => {
+    measure();
+    addEventListener("resize", measure);
+    return () => removeEventListener("resize", measure);
+  }, [measure, hasRows]);
+  const range = visibleRows(viewport.top, viewport.height, viewport.row, total);
+  // Fast scrolling fetches only the pages it settles on.
+  const [wanted, setWanted] = useState<number[]>([]);
+  useEffect(() => {
+    const timer = setTimeout(
+      () => setWanted(pagesForRows(range.start, range.end).filter((p) => p)),
+      150,
+    );
+    return () => clearTimeout(timer);
+  }, [range.start, range.end]);
+  useQueries({ queries: wanted.map(pageQuery) });
+  const pageData = (page: number) =>
+    page === 0
+      ? query.data
+      : client.getQueryData<Page<TVChannel>>(pageQuery(page).queryKey);
+  const channelAt = (row: number) =>
+    pageData(Math.floor(row / PAGE_SIZE))?.items[row % PAGE_SIZE];
+  const loadedChannel = (id: string) => {
+    for (let page = 0; page * PAGE_SIZE < total; page++) {
+      const channel = pageData(page)?.items.find((c) => c.id === id);
+      if (channel) return channel;
+    }
+  };
+  const tags = query.data?.tags || [
+    ...new Set((query.data?.items ?? []).flatMap((c) => c.tags)),
+  ];
+  const target = (channel: TVChannel) => ({
+    section: "live" as const,
+    id: channel.id,
+    title: channel.name,
+    categoryId: channel.categoryId,
+  });
+
+  // Keys only move focus, so browsing opens no stream; a row still loading gets it once it renders.
+  const pendingFocus = useRef<number | null>(null);
+  useEffect(() => {
+    const row = pendingFocus.current;
+    if (row === null) return;
+    const button = scroller.current?.querySelector<HTMLButtonElement>(
+      `[data-row="${row}"] .tv-channel-main`,
+    );
+    if (!button) return;
+    pendingFocus.current = null;
+    button.focus({ preventScroll: true });
+  });
+  const goTo = (row: number) => {
+    const el = scroller.current;
+    if (!el || !total) return;
+    row = Math.max(0, Math.min(total - 1, row));
+    const top = row * viewport.row,
+      bottom = top + viewport.row;
+    if (top < el.scrollTop) el.scrollTop = top;
+    else if (bottom > el.scrollTop + el.clientHeight)
+      el.scrollTop = bottom - el.clientHeight;
+    pendingFocus.current = row;
+    measure();
+  };
+  const rowOf = (el: Element | null) =>
+    Number(el?.closest<HTMLElement>("[data-row]")?.dataset.row ?? -1);
+
+  // Typed digits wait 1.5 s for more, as in the player.
+  useEffect(() => {
+    if (!digits) return;
+    const timer = setTimeout(() => {
+      setDigits("");
+      const loaded = new Map<number, TVChannel>();
+      for (let page = 0; page * PAGE_SIZE < total; page++)
+        pageData(page)?.items.forEach((c, i) =>
+          loaded.set(page * PAGE_SIZE + i, c),
+        );
+      const row = rowForNumber(Number(digits), loaded, total);
+      if (row >= 0) goTo(row);
+    }, 1500);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [digits]);
+
+  // Captured on window so a preview playing beside the list does not take these keys too.
+  const onKey = useRef<(e: KeyboardEvent) => void>(() => {});
+  onKey.current = (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey || hasOpenModal()) return;
+    if (tv.target && !tv.target.inline) return;
+    // The multi-screen view owns the digits (they pick a screen).
+    if (document.querySelector(".tv-multi")) return;
+    const active = document.activeElement;
+    if (isTyping(active) || active?.closest(".zp")) return;
+    const inList = !!active && !!scroller.current?.contains(active);
+    const handled = () => {
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    const pageRows = Math.max(1, Math.floor(viewport.height / viewport.row));
+    if (inList) {
+      const row = rowOf(active);
+      const step =
+        STEPS[e.key] ??
+        (e.key === "PageDown"
+          ? pageRows
+          : e.key === "PageUp"
+            ? -pageRows
+            : undefined);
+      if (step !== undefined) {
+        handled();
+        return goTo(row + step);
+      }
+      if (e.key === "Home" || e.key === "End") {
+        handled();
+        return goTo(e.key === "Home" ? 0 : total - 1);
+      }
+      if (e.key === "Enter" && active?.matches(".tv-channel-main")) {
+        const channel = channelAt(row);
+        if (!channel) return;
+        handled();
+        return tv.play(target(channel));
+      }
+    }
+    if (e.key === "f" || e.key === "F") {
+      const channel = inList
+        ? channelAt(rowOf(active))
+        : selected
+          ? loadedChannel(selected)
+          : undefined;
+      if (!channel) return;
+      handled();
+      return favorite(channel);
+    }
+    if (/^[0-9]$/.test(e.key) && total) {
+      handled();
+      setDigits((old) => (old + e.key).slice(-4));
+    }
+  };
+  useEffect(() => {
+    const keys = (e: KeyboardEvent) => onKey.current(e);
+    addEventListener("keydown", keys, true);
+    return () => removeEventListener("keydown", keys, true);
+  }, []);
+
+  const rows = [];
+  for (let row = range.start; row < range.end; row++) {
+    const channel = channelAt(row);
+    const top = row * viewport.row;
+    rows.push(
+      channel ? (
+        <div
+          key={channel.id}
+          className="tv-channel-slot"
+          role="listitem"
+          aria-posinset={row + 1}
+          aria-setsize={total}
+          data-row={row}
+          style={{ top }}
+        >
+          <ChannelCard
+            channel={channel}
+            number={channel.number ?? row + 1}
+            {...epg.data?.[channel.id]}
+            favorite={tv.prefs.favorites.live.includes(channel.id)}
+            selected={selected === channel.id}
+            onPlay={() =>
+              onSelect && selected !== channel.id
+                ? onSelect(channel)
+                : tv.play(target(channel))
+            }
+            onOpen={onSelect ? () => tv.play(target(channel)) : undefined}
+            onFavorite={() => favorite(channel)}
+            onHide={() => hide(channel)}
+          />
+        </div>
+      ) : (
+        <div
+          key={`row:${row}`}
+          className="tv-channel-slot tv-channel-slot--loading"
+          data-row={row}
+          style={{ top }}
+          aria-hidden="true"
+        />
+      ),
+    );
+  }
   return (
     <>
       <div className="tv-workspace-category">
-        <div>
-          <span className="tv-eyebrow">AGORA EM DIRETO</span>
-          <h2>{category.name}</h2>
-        </div>
-        <span>{query.data?.total ?? category.count} canais</span>
+        <h2>{category.name}</h2>
+        <span>
+          {(query.data?.total ?? category.count).toLocaleString("pt-PT")}{" "}
+          {(query.data?.total ?? category.count) === 1 ? "canal" : "canais"}
+        </span>
       </div>
       <div className="tv-toolbar">
         <button onClick={() => tv.openSearch(true)}>
@@ -84,7 +298,7 @@ export function LiveChannels({
             aria-pressed={filter === tag}
             onClick={() => {
               setFilter(tag);
-              setPage(0);
+              scroller.current?.scrollTo({ top: 0 });
             }}
           >
             {tag === "Favoritos" ? "★ " : ""}
@@ -98,7 +312,7 @@ export function LiveChannels({
             value={sort}
             onChange={(e) => {
               const next = e.target.value as LiveSort;
-              setPage(0);
+              scroller.current?.scrollTo({ top: 0 });
               void tv
                 .updatePrefs((p) => ({ ...p, liveSort: next }))
                 .catch(() => {});
@@ -121,81 +335,31 @@ export function LiveChannels({
           action={
             <button onClick={() => void query.refetch()}>Tentar de novo</button>
           }
-        />
-      ) : items.length ? (
-        <div
-          className="tv-grid tv-grid--list"
-          data-tv-arrow-grid
-          onKeyDown={(e) => {
-            if (
-              !["ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp"].includes(
-                e.key,
-              )
-            )
-              return;
-            const buttons = Array.from(
-              e.currentTarget.querySelectorAll<HTMLButtonElement>(
-                ".tv-channel-main",
-              ),
-            );
-            const current = buttons.indexOf(
-              document.activeElement as HTMLButtonElement,
-            );
-            if (current < 0) return;
-            e.preventDefault();
-            const columns = getComputedStyle(
-              e.currentTarget,
-            ).gridTemplateColumns.split(" ").length;
-            buttons[
-              Math.max(
-                0,
-                Math.min(
-                  buttons.length - 1,
-                  current +
-                    ({
-                      ArrowRight: 1,
-                      ArrowLeft: -1,
-                      ArrowDown: columns,
-                      ArrowUp: -columns,
-                    }[e.key] || 0),
-                ),
-              )
-            ]?.focus();
-          }}
         >
-          {items.map((channel, index) => {
-            const target = {
-              section: "live" as const,
-              id: channel.id,
-              title: channel.name,
-              categoryId: channel.categoryId,
-            };
-            return (
-              <ChannelCard
-                key={channel.id}
-                channel={channel}
-                number={channel.number ?? page * 48 + index + 1}
-                {...epg.data?.[channel.id]}
-                favorite={tv.prefs.favorites.live.includes(channel.id)}
-                selected={selected === channel.id}
-                onPlay={() =>
-                  onSelect && selected !== channel.id
-                    ? onSelect(channel)
-                    : tv.play(target)
-                }
-                onOpen={onSelect ? () => tv.play(target) : undefined}
-                onFavorite={() =>
-                  void tv
-                    .updatePrefs((p) => toggleFavorite(p, "live", channel.id))
-                    .catch(() => {})
-                }
-                onHide={() => hide(channel)}
-              />
-            );
-          })}
+          {query.error.message}
+        </EmptyState>
+      ) : total ? (
+        <div
+          ref={scroller}
+          className="tv-channel-list"
+          role="list"
+          aria-label={`Canais de ${category.name}`}
+          onScroll={measure}
+        >
+          <div
+            className="tv-channel-list-track"
+            style={{ height: total * viewport.row }}
+          >
+            {rows}
+          </div>
         </div>
       ) : (
         <EmptyState title="Sem canais neste filtro" />
+      )}
+      {digits && (
+        <div className="tv-digits" role="status">
+          Canal {digits}
+        </div>
       )}
       {epg.error && (
         <p role="alert">
@@ -225,21 +389,6 @@ export function LiveChannels({
           </button>
         </div>
       )}
-      <div className="tv-pagination">
-        <button disabled={page === 0} onClick={() => setPage((p) => p - 1)}>
-          ← Anterior
-        </button>
-        <span>
-          Página {page + 1} de{" "}
-          {Math.max(1, Math.ceil((query.data?.total || 0) / 48))}
-        </span>
-        <button
-          disabled={!query.data || (page + 1) * 48 >= query.data.total}
-          onClick={() => setPage((p) => p + 1)}
-        >
-          Seguinte →
-        </button>
-      </div>
     </>
   );
 }

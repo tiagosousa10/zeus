@@ -13,15 +13,10 @@
 .universal-search-modal > header h2 {
   font-size: 19px;
 }
-.universal-search-heading > span {
-  font: 10px/1.5 var(--mono, monospace);
-  letter-spacing: 0.18em;
-  color: #82c7ce;
-}
-.universal-search-heading p {
+.universal-search-lede {
   font-size: 13px;
   color: #a5adb7;
-  margin: 5px 0 18px;
+  margin: 0 0 18px;
 }
 .universal-field {
   display: flex;
@@ -54,7 +49,7 @@
 }
 .universal-field kbd {
   white-space: nowrap;
-  font: 10px monospace;
+  font: 12px monospace;
   color: #9ea5ad;
   border: 1px solid #ffffff21;
   border-radius: 4px;
@@ -99,7 +94,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 11px;
+  font-size: 12px;
   color: #929da7;
 }
 .universal-filters select {
@@ -111,6 +106,19 @@
   background: #11191f !important;
   border: 1px solid #ffffff14 !important;
   color: #dce1e5;
+}
+.universal-filters > .universal-chips {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.universal-chips::-webkit-scrollbar {
+  display: none;
+}
+.universal-chips button {
+  flex: none;
+  white-space: nowrap;
 }
 .universal-filters .search-clear {
   margin-left: auto;
@@ -133,7 +141,7 @@
   border-color: #d0bb791e;
 }
 .search-examples button span:first-child {
-  font: 10px monospace;
+  font: 12px monospace;
   color: #d4b476;
 }
 .search-examples button span:last-child {
@@ -146,10 +154,10 @@
   gap: 12px;
   margin: 12px 0;
   color: #a0aab2;
-  font-size: 11px;
+  font-size: 12px;
 }
 .search-result-meta small {
-  font-size: 10px;
+  font-size: 12px;
 }
 .universal-results {
   display: grid;
@@ -201,12 +209,12 @@
 }
 .universal-results small {
   display: block;
-  font-size: 11px;
+  font-size: 12px;
   color: #949faa;
   margin-top: 3px;
 }
 .search-module {
-  font-size: 10px;
+  font-size: 12px;
   padding: 4px 7px;
   border: 1px solid #b7a5752a;
   border-radius: 5px;
@@ -267,10 +275,22 @@
     display: none;
   }
   .universal-search-page {
-    padding: 100px 16px 40px;
+    padding: 136px 16px 40px;
+  }
+  .universal-search-page > h1 {
+    font-size: 28px;
+    margin-bottom: 20px;
   }
   .universal-filters {
     gap: 8px;
+  }
+  .universal-filters {
+    flex-wrap: nowrap;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .universal-filters > div {
+    align-self: flex-start;
   }
   .universal-filters label {
     flex: 1;

@@ -741,7 +741,7 @@ try {
     await page.keyboard.press("Escape");
     assert.equal(await page.getByRole("dialog").count(), 0);
     await panel.waitFor();
-    await panel.getByRole("button", { name: "Fechar", exact: true }).click();
+    await panel.getByText("Fechar", { exact: true }).click();
     await panel.waitFor({ state: "detached" });
     await page.evaluate(() => {
       document.body.style.overflow = "auto";
@@ -766,7 +766,7 @@ try {
       .getByText(/Guia exclusivo do canal/)
       .waitFor();
     const playerButton = page.getByRole("button", {
-      name: "Guia do canal",
+      name: "Mais",
       exact: true,
     });
     await playerButton.focus();
@@ -793,6 +793,9 @@ try {
       "closing a stacked dialog keeps the document locked for playback",
     );
     await playerButton.click();
+    await page
+      .getByRole("button", { name: "Guia do canal", exact: true })
+      .click();
     await page
       .getByRole("dialog")
       .getByText("Programa curto do fornecedor")
@@ -849,6 +852,7 @@ try {
     .locator(".zp-title")
     .getByText(/Sem guia/)
     .waitFor();
+  await page.getByRole("button", { name: "Mais", exact: true }).click();
   await page
     .getByRole("button", { name: "Guia do canal", exact: true })
     .click();
@@ -866,6 +870,7 @@ try {
       categoryId: "pt",
     }),
   );
+  await page.getByRole("button", { name: "Mais", exact: true }).click();
   await page
     .getByRole("button", { name: "Guia do canal", exact: true })
     .click();

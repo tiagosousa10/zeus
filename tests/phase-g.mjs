@@ -204,7 +204,7 @@ try {
   await page.keyboard.press("ArrowRight");
   await expect.poll(focused).not.toBe(before);
   await page.keyboard.press("?");
-  const help = page.getByRole("dialog", { name: "Comando e teclado" });
+  const help = page.getByRole("dialog", { name: "Atalhos" });
   await expect(help).toBeVisible();
   await page.screenshot({ path: `${shots}/keys-help.png` });
   // Backspace never leaves the page while a dialog is open.

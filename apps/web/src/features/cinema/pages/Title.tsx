@@ -1,4 +1,3 @@
-import { ZeusLoader } from "../../../shared/components/ZeusLoader";
 import {
   useEffect,
   useEffectEvent,
@@ -14,6 +13,7 @@ import { useMemberState } from "../../../shared/hooks/session";
 import { metadata } from "../services/catalog";
 import {
   backdrop,
+  genreName,
   playbackKey,
   progressRatio,
   streamFacts,
@@ -22,6 +22,12 @@ import {
   type ProgressEntry,
   type Stream,
 } from "../models/media";
+import {
+  addonStatus,
+  chooseInitialEpisode as initialEpisode,
+  pickBestSource,
+  sourceKey,
+} from "../models/sources";
 import "../styles/cinema.css";
 import "../styles/cinema-reference.css";
 import { cursorLight, lightning } from "../../../shared/graphics/fx.js";
@@ -64,7 +70,10 @@ export default function Title() {
   const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState(false);
   const [dock, setDock] = useState(false);
-  const playButton = useRef<HTMLAnchorElement>(null);
+  const [autoplay, setAutoplay] = useState(false);
+  const [backdropFailed, setBackdropFailed] = useState(false);
+  const [rawOpen, setRawOpen] = useState<string>();
+  const playButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!playButton.current) return;
     const observer = new IntersectionObserver(
@@ -90,28 +99,24 @@ export default function Title() {
   );
   const chooseInitialEpisode = useEffectEvent(() => {
     if (!videos.length || stateLoading) return;
-    const wanted = videos.find(
-      (item) =>
-        item.season === Number(params.get("s")) &&
-        item.episode === Number(params.get("e")),
+    const current = initialEpisode(
+      videos,
+      progress,
+      params.has("s")
+        ? { season: Number(params.get("s")), episode: Number(params.get("e")) }
+        : undefined,
     );
-    const current =
-      wanted ??
-      videos.find(
-        (item) =>
-          !progress[item.id]?.completed &&
-          progressRatio(progress[item.id]) < 0.95,
-      ) ??
-      videos[0];
     setEpisode(current);
     setSeason(current.season);
   });
   useEffect(() => {
     chooseInitialEpisode();
   }, [videos, stateLoading]);
+  // The painted warrior only stands in when the title has no image of its own.
+  const showWarrior = meta.isError || backdropFailed;
   useEffect(() => {
     const el = figure.current;
-    if (!el) return;
+    if (!el || !showWarrior) return;
     el.innerHTML =
       '<img src="/art/img/guerreiro.webp" alt="" width="1741" height="2400">';
     const light = cursorLight(el, {
@@ -137,7 +142,7 @@ export default function Title() {
       light.destroy();
       el.replaceChildren();
     };
-  }, []);
+  }, [showWarrior]);
   const videoId = meta.data ? playbackKey(meta.data, episode) : id;
   const sources = useQuery({
     queryKey: ["sources", type, videoId, state.addons],
@@ -157,6 +162,42 @@ export default function Title() {
           : b.facts.rank - a.facts.rank ||
             Number(b.facts.cached) - Number(a.facts.cached),
     );
+  const addons = addonStatus(sources.data);
+  const lastSourceKey = `zeus:last-source:${id}`;
+  const best = sources.data
+    ? pickBestSource(sources.data.streams, {
+        lastKey: readStorage(lastSourceKey),
+      })
+    : undefined;
+  const noSource = !!sources.data && !best;
+  const startPlayback = useEffectEvent(() => {
+    if (!autoplay || sources.isFetching) return;
+    if (sources.isError) setAutoplay(false);
+    if (!sources.data) return;
+    setAutoplay(false);
+    if (best) play(best, sources.data.streams.indexOf(best));
+    else setNotice("Não há nenhuma Fonte que possa tocar no Zeus.");
+  });
+  useEffect(() => {
+    startPlayback();
+  }, [autoplay, sources.data, sources.isFetching, sources.isError]);
+  useEffect(() => {
+    if (!meta.data) return;
+    // Drop the flag first so coming back from the player does not start again.
+    const url = new URL(location.href);
+    if (url.searchParams.get("play") !== "1") return;
+    url.searchParams.delete("play");
+    history.replaceState(history.state, "", url);
+    setAutoplay(true);
+  }, [meta.data]);
+  const playLabel = meta.isError
+    ? "Indisponível"
+    : autoplay
+      ? "A procurar a melhor Fonte…"
+      : noSource
+        ? "Sem Fontes para tocar"
+        : `Reproduzir${episode ? ` T${episode.season}:E${episode.episode}` : ""}`;
+  const playDisabled = !meta.data || noSource || autoplay;
   async function toggleList() {
     if (!meta.data || saving || stateLoading) return;
     setSaving(true);
@@ -228,6 +269,11 @@ export default function Title() {
     } catch {
       /* The player can request the approved sources again. */
     }
+    try {
+      localStorage.setItem(lastSourceKey, sourceKey(stream));
+    } catch {
+      /* Only a tie-breaker for the next automatic choice. */
+    }
     location.href = `/leitor?${query}`;
   }
   return (
@@ -236,10 +282,19 @@ export default function Title() {
       <section className="t-hero">
         {meta.data && (
           <div className="z-art t-back">
-            <img className="is-on" src={backdrop(meta.data)} alt="" />
+            {!backdropFailed && (
+              <img
+                className="is-on"
+                src={backdrop(meta.data)}
+                alt=""
+                onError={() => setBackdropFailed(true)}
+              />
+            )}
           </div>
         )}
-        <div className="t-warrior" ref={figure} aria-hidden="true" />
+        {showWarrior && (
+          <div className="t-warrior" ref={figure} aria-hidden="true" />
+        )}
         <div className="z-vignette" />
         <div className="t-copy">
           <h1 className="t-title">
@@ -264,7 +319,10 @@ export default function Title() {
                 <span hidden>{meta.data.name}</span>
               </>
             ) : meta.isPending ? (
-              "A abrir o título…"
+              <span
+                className="z-sk t-sk-title"
+                aria-label="A abrir o título…"
+              />
             ) : (
               "Título indisponível"
             )}
@@ -278,7 +336,10 @@ export default function Title() {
               {type === "series" ? "Série" : mediaDuration(meta.data?.runtime)}
             </span>
             <span className="t-genres">
-              {meta.data?.genres?.slice(0, 3).map(genreName).join(", ")}
+              {meta.data?.genres
+                ?.slice(0, 3)
+                .map((genre) => genreName(genre))
+                .join(", ")}
             </span>
           </div>
           <p className="t-syn">{meta.data?.description}</p>
@@ -288,16 +349,23 @@ export default function Title() {
             </p>
           )}
           <div className="t-actions">
-            <a
+            <button
               className="z-btn z-btn--primary t-play"
               ref={playButton}
-              href="#fontes"
+              onClick={() => setAutoplay(true)}
+              disabled={playDisabled}
+              aria-busy={autoplay}
             >
               <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                 <path d="M7 4.9v14.2c0 .8.9 1.3 1.6.9l11-7.1a1 1 0 0 0 0-1.8l-11-7.1C7.9 3.6 7 4.1 7 4.9z" />
               </svg>{" "}
-              Reproduzir {episode && `T${episode.season}:E${episode.episode}`}
-            </a>
+              {playLabel}
+            </button>
+            {!meta.isError && (
+              <a className="z-btn z-btn--ghost" href="#fontes">
+                Escolher outra Fonte
+              </a>
+            )}
             <button
               className="z-btn z-btn--secondary"
               onClick={toggleList}
@@ -320,21 +388,23 @@ export default function Title() {
             )}
           </div>
         </div>
-        <a
-          className="t-credit"
-          href="https://commons.wikimedia.org/wiki/File:Borghese_Gladiator,_Louvre_Museum,_Paris_2_October_2014.jpg"
-          target="_blank"
-          rel="noreferrer"
-        >
-          Foto: Ryan Bauman, CC BY 2.0
-        </a>
+        {showWarrior && (
+          <a
+            className="t-credit"
+            href="https://commons.wikimedia.org/wiki/File:Borghese_Gladiator,_Louvre_Museum,_Paris_2_October_2014.jpg"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Foto: Ryan Bauman, CC BY 2.0
+          </a>
+        )}
       </section>
       <div className="t-body">
         {meta.isError && (
           <div role="alert" className="cinema-message">
-            {meta.error.message}
+            <p>{meta.error.message}</p>
             <button className="z-btn" onClick={() => meta.refetch()}>
-              Tentar novamente
+              Tentar de novo
             </button>
           </div>
         )}
@@ -367,8 +437,12 @@ export default function Title() {
                   >
                     <button
                       className="t-ep__btn"
-                      onClick={() => setEpisode(item)}
+                      onClick={() => {
+                        setEpisode(item);
+                        setAutoplay(true);
+                      }}
                       aria-pressed={episode?.id === item.id}
+                      aria-label={`Reproduzir T${item.season}:E${item.episode} ${item.name ?? item.title ?? ""}`.trim()}
                     >
                       <div className="t-ep__art">
                         {item.thumbnail && (
@@ -404,155 +478,202 @@ export default function Title() {
             </div>
           </section>
         )}
-        <section className="title-sources" id="fontes">
-          <div className="t-sec-head">
-            <h2 className="z-t2">Fontes</h2>
-            {episode && (
-              <span className="t-for">
-                T{episode.season}:E{episode.episode}
-              </span>
-            )}
-            <div className="t-tools">
-              <div
-                className="z-seg"
-                role="radiogroup"
-                aria-label="Ordenar fontes por"
-              >
-                {[
-                  ["quality", "Qualidade"],
-                  ["size", "Tamanho"],
-                  ["seeders", "Seeders"],
-                ].map(([value, label]) => (
-                  <label key={value}>
-                    <input
-                      type="radio"
-                      name="sort"
-                      value={value}
-                      checked={sort === value}
-                      onChange={() => setSort(value)}
-                    />
-                    {label}
-                  </label>
-                ))}
-              </div>
-              <button
-                className="z-switch"
-                type="button"
-                role="switch"
-                aria-checked={cacheOnly}
-                onClick={() => setCacheOnly(!cacheOnly)}
-              >
-                Só em cache
-              </button>
-            </div>
-          </div>
-          <div className="t-addons">
-            <div className="t-addons__row">
-              <p className="t-addons__status z-num" role="status">
-                {sources.isFetching
-                  ? "A perguntar aos Add-ons…"
-                  : `${shown.length} fontes disponíveis`}
-              </p>
-              <ul className="t-pips">
-                {[
-                  ...new Set(
-                    (sources.data?.streams ?? []).map(
-                      (s) => s.addonName || s.addon || s.name || "Add-on",
-                    ),
-                  ),
-                ].map((name) => (
-                  <li className="t-pip" data-state="ok" key={name}>
-                    {name}
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <div className="t-bar">
-              <i
-                style={{
-                  transform: `scaleX(${sources.isFetching ? 0.15 : 1})`,
-                }}
-              />
-            </div>
-          </div>
-          {sources.isFetching && <ZeusLoader label="A procurar Fontes…" />}
-          {sources.isError && (
-            <div className="cinema-message" role="alert">
-              <p>{sources.error.message}</p>
-              <button className="z-btn" onClick={() => sources.refetch()}>
-                Tentar novamente
-              </button>
-            </div>
-          )}
-          {sources.data?.errors?.map((error, index) => (
-            <p className="cinema-source-error" key={index}>
-              {typeof error === "string"
-                ? error
-                : `${error.addon}: ${error.error}`}{" "}
-            </p>
-          ))}
-          {!sources.isFetching && !sources.isError && shown.length === 0 && (
-            <div className="cinema-message">
-              <h3>Nenhuma Fonte disponível</h3>
-              <p>
-                {cacheOnly
-                  ? "Retira o filtro «Só em cache» para ver as restantes Fontes."
-                  : "Instala um Add-on aprovado que forneça Fontes, ou tenta outro título."}
-              </p>
-              <a className="z-btn z-btn--secondary" href="/addons">
-                Gerir Add-ons
-              </a>
-            </div>
-          )}
-          <ol className="t-srcs">
-            {shown.map(({ stream, facts }, index) => (
-              <li
-                key={`${stream.name}:${stream.infoHash ?? stream.url}:${index}`}
-              >
-                <SourceAction
-                  externalUrl={stream.externalUrl}
-                  onPlay={() =>
-                    play(stream, (sources.data?.streams ?? []).indexOf(stream))
-                  }
+        {!meta.isError && (
+          <section className="title-sources" id="fontes">
+            <div className="t-sec-head">
+              <h2 className="z-t2">Fontes</h2>
+              {episode && (
+                <span className="t-for">
+                  T{episode.season}:E{episode.episode}
+                </span>
+              )}
+              <div className="t-tools">
+                <div
+                  className="z-seg"
+                  role="radiogroup"
+                  aria-label="Ordenar fontes por"
                 >
-                  <span className="t-q">
-                    {facts.quality || (stream.externalUrl ? "Site" : "Vídeo")}
-                    <small>
-                      {stream.addonName ||
-                        stream.addon ||
-                        stream.name ||
-                        "Add-on"}
-                    </small>
-                  </span>
-                  <span className="t-details">
-                    <span className="t-chips">
-                      {[
-                        facts.hdr,
-                        facts.codec,
-                        facts.size,
-                        facts.seeders !== undefined
-                          ? `${facts.seeders} seeders`
-                          : "",
-                        facts.cached ? "Em cache" : "",
-                        stream.externalUrl ? "Abre fora do Zeus ↗" : "",
-                      ]
-                        .filter(Boolean)
-                        .map((chip) => (
-                          <span className="z-tag" key={chip}>
-                            {chip}
-                          </span>
-                        ))}
-                    </span>
-                    <span className="t-raw">
-                      {stream.title ||
-                        stream.description ||
-                        stream.behaviorHints?.filename ||
-                        stream.name}
-                    </span>
-                  </span>
-                  <span className="t-src__end">
-                    <span className="t-go">
-                      {stream.externalUrl ? (
+                  {[
+                    ["quality", "Qualidade"],
+                    ["size", "Tamanho"],
+                    [
+                      "seeders",
+                      "Seeders",
+                      "Pessoas a partilhar o ficheiro: mais seeders costuma arrancar mais depressa.",
+                    ],
+                  ].map(([value, label, hint]) => (
+                    <label key={value} title={hint}>
+                      <input
+                        type="radio"
+                        name="sort"
+                        value={value}
+                        checked={sort === value}
+                        onChange={() => setSort(value)}
+                      />
+                      {label}
+                    </label>
+                  ))}
+                </div>
+                <button
+                  className="z-switch"
+                  type="button"
+                  role="switch"
+                  aria-checked={cacheOnly}
+                  title="Só as Fontes já guardadas no teu serviço Debrid, que arrancam logo."
+                  onClick={() => setCacheOnly(!cacheOnly)}
+                >
+                  Só em cache
+                </button>
+              </div>
+            </div>
+            <div className="t-addons">
+              <div className="t-addons__row">
+                <p className="t-addons__status z-num" role="status">
+                  {sources.isFetching
+                    ? "A perguntar aos Add-ons…"
+                    : `${shown.length} ${shown.length === 1 ? "Fonte disponível" : "Fontes disponíveis"}${
+                        addons.responded < addons.total
+                          ? ` · ${addons.responded} de ${addons.total} Add-ons responderam`
+                          : ""
+                      }`}
+                </p>
+                {!sources.isFetching && (
+                  <ul className="t-pips">
+                    {addons.pips.map((pip) => (
+                      <li
+                        className="t-pip"
+                        data-state={pip.state}
+                        key={pip.name}
+                        title={pip.error}
+                      >
+                        {pip.name}
+                        {pip.state === "fail" && (
+                          <button
+                            className="t-pip__retry"
+                            onClick={() => sources.refetch()}
+                            aria-label={`Tentar de novo: ${pip.name}`}
+                          >
+                            Tentar de novo
+                          </button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              <div className="t-bar">
+                <i
+                  style={{
+                    transform: `scaleX(${sources.isFetching ? 0.15 : 1})`,
+                  }}
+                />
+              </div>
+            </div>
+            {sources.isError && (
+              <div className="cinema-message" role="alert">
+                <p>{sources.error.message}</p>
+                <button className="z-btn" onClick={() => sources.refetch()}>
+                  Tentar de novo
+                </button>
+              </div>
+            )}
+            {!sources.isFetching && !sources.isError && shown.length === 0 && (
+              <div className="cinema-message">
+                <h3>Nenhuma Fonte disponível</h3>
+                <p>
+                  {cacheOnly
+                    ? "Retira o filtro «Só em cache» para ver as restantes Fontes."
+                    : "Instala um Add-on aprovado que forneça Fontes, ou tenta outro título."}
+                </p>
+                <a className="z-btn z-btn--secondary" href="/addons">
+                  Gerir Add-ons
+                </a>
+              </div>
+            )}
+            <ol className="t-srcs">
+              {shown.map(({ stream, facts }, index) => {
+                const rowKey = `${stream.name}:${stream.infoHash ?? stream.url}:${index}`;
+                const raw =
+                  stream.title ||
+                  stream.description ||
+                  stream.behaviorHints?.filename ||
+                  stream.name;
+                return (
+                  <li key={rowKey} className="t-src-item">
+                    <SourceAction
+                      externalUrl={stream.externalUrl}
+                      onPlay={() =>
+                        play(
+                          stream,
+                          (sources.data?.streams ?? []).indexOf(stream),
+                        )
+                      }
+                    >
+                      <span className="t-q">
+                        {facts.quality ||
+                          (stream.externalUrl ? "Site" : "Vídeo")}
+                        <small>
+                          {stream.addonName ||
+                            stream.addon ||
+                            stream.name ||
+                            "Add-on"}
+                        </small>
+                      </span>
+                      <span className="t-details">
+                        <span className="t-chips">
+                          {[
+                            facts.hdr,
+                            facts.codec,
+                            facts.size,
+                            facts.seeders !== undefined
+                              ? `${facts.seeders} seeders`
+                              : "",
+                            facts.cached ? "Em cache" : "",
+                            stream.externalUrl ? "Abre fora do Zeus ↗" : "",
+                          ]
+                            .filter(Boolean)
+                            .map((chip) => (
+                              <span className="z-tag" key={chip}>
+                                {chip}
+                              </span>
+                            ))}
+                        </span>
+                      </span>
+                      <span className="t-src__end">
+                        <span className="t-go">
+                          {stream.externalUrl ? (
+                            <svg
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2.2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              aria-hidden="true"
+                            >
+                              <path d="M7 17L17 7M9 7h8v8" />
+                            </svg>
+                          ) : (
+                            <svg
+                              viewBox="0 0 24 24"
+                              fill="currentColor"
+                              aria-hidden="true"
+                            >
+                              <path d="M7 4.9v14.2c0 .8.9 1.3 1.6.9l11-7.1a1 1 0 0 0 0-1.8l-11-7.1C7.9 3.6 7 4.1 7 4.9z" />
+                            </svg>
+                          )}
+                        </span>
+                      </span>
+                    </SourceAction>
+                    {raw && (
+                      <button
+                        className="t-src__more"
+                        aria-expanded={rawOpen === rowKey}
+                        aria-label="Ver o nome do ficheiro"
+                        onClick={() =>
+                          setRawOpen(rawOpen === rowKey ? undefined : rowKey)
+                        }
+                      >
                         <svg
                           viewBox="0 0 24 24"
                           fill="none"
@@ -562,24 +683,17 @@ export default function Title() {
                           strokeLinejoin="round"
                           aria-hidden="true"
                         >
-                          <path d="M7 17L17 7M9 7h8v8" />
+                          <path d="M6 9.5l6 6 6-6" />
                         </svg>
-                      ) : (
-                        <svg
-                          viewBox="0 0 24 24"
-                          fill="currentColor"
-                          aria-hidden="true"
-                        >
-                          <path d="M7 4.9v14.2c0 .8.9 1.3 1.6.9l11-7.1a1 1 0 0 0 0-1.8l-11-7.1C7.9 3.6 7 4.1 7 4.9z" />
-                        </svg>
-                      )}
-                    </span>
-                  </span>
-                </SourceAction>
-              </li>
-            ))}
-          </ol>
-        </section>
+                      </button>
+                    )}
+                    {rawOpen === rowKey && <p className="t-raw">{raw}</p>}
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
+        )}
         <p role="status">{notice}</p>
       </div>
 
@@ -592,31 +706,25 @@ export default function Title() {
             </small>
           )}
         </span>
-        <a className="z-btn z-btn--primary z-btn--sm" href="#fontes">
-          Reproduzir
-        </a>
+        <button
+          className="z-btn z-btn--primary z-btn--sm"
+          onClick={() => setAutoplay(true)}
+          disabled={playDisabled}
+        >
+          {autoplay ? "A procurar…" : "Reproduzir"}
+        </button>
       </div>
     </Page>
   );
 }
 
-const genreName = (genre: string) =>
-  ({
-    Action: "Acção",
-    Adventure: "Aventura",
-    Animation: "Animação",
-    Comedy: "Comédia",
-    Crime: "Crime",
-    Documentary: "Documentário",
-    Fantasy: "Fantasia",
-    Horror: "Terror",
-    Mystery: "Mistério",
-    Romance: "Romance",
-    "Sci-Fi": "Ficção científica",
-    War: "Guerra",
-    History: "História",
-    Family: "Família",
-  })[genre] || genre;
+function readStorage(key: string) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
 function mediaDuration(value?: string) {
   const n = parseInt(value || "");
   return n ? `${Math.floor(n / 60)} h${n % 60 ? ` ${n % 60} min` : ""}` : value;
